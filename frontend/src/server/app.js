@@ -106,7 +106,6 @@ const shareRoutes = require('./routes/shareRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const mediaRoutes = require('./routes/mediaRoutes');
 const printRoutes = require('./routes/printRoutes');
-const sessionRoutes = require('./routes/sessionRoutes');
 
 app.use('/api/photos', photoRoutes);
 app.use('/api/frames', frameRoutes);
@@ -114,7 +113,6 @@ app.use('/api/share', shareRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/media', mediaRoutes);
 app.use('/api/print', printRoutes);
-app.use('/api/sessions', sessionRoutes);
 app.use('/print', printRoutes);
 
 const handleReady = async (req, res) => {

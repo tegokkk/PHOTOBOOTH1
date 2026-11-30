@@ -108,20 +108,8 @@ export const useAppStore = create<AppState>()(
           sessionCode: null,
           sessionExpiresAt: null,
         }),
-      endSession: async (reason = 'completed') => {
-        const code = get().sessionCode;
+      endSession: async () => {
         get().resetSession();
-        if (code) {
-          try {
-            await fetch(`${API_URL}/api/sessions/complete`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ code, reason }),
-            });
-          } catch (error) {
-            console.warn('Failed to complete session token:', error);
-          }
-        }
       },
 
       // ── Captured photos ─────────────────────────────────────

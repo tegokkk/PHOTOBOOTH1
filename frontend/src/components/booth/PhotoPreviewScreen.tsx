@@ -32,7 +32,6 @@ export function PhotoPreviewScreen() {
     resetEdits,
     setCurrentStep,
     resetSession,
-    endSession,
   } = useAppStore();
 
   const { token } = useAuthStore();
@@ -234,7 +233,7 @@ export function PhotoPreviewScreen() {
     setUploadedPhoto(null);
     uploadKeysRef.current.clear();
     photoUploadKeysRef.current.clear();
-    void endSession("completed");
+    resetSession();
   };
 
   if (capturedPhotos.length === 0) {
