@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { API_URL } from "@/lib/api";
 import { toApiUrl } from "@/lib/media";
@@ -9,14 +10,30 @@ interface SharePageProps {
   params: Promise<{ token: string }>;
 }
 
+async function getServerOrigin(): Promise<string> {
+  if (API_URL) return API_URL;
+  const reqHeaders = await headers();
+  const host = reqHeaders.get("x-forwarded-host") || reqHeaders.get("host");
+  const proto = reqHeaders.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
+  if (host) return `${proto}://${host}`;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return "http://localhost:3000";
+}
+
+function toAbsoluteUrl(origin: string, resource: string): string {
+  if (/^(https?:|data:|blob:)/i.test(resource)) return resource;
+  return `${origin.replace(/\/+$/, "")}/${resource.replace(/^\//, "")}`;
+}
+
 async function getSharedPhoto(token: string, purpose?: "prefetch") {
   try {
-    const headers = purpose ? { "x-purpose": purpose } : undefined;
+    const origin = await getServerOrigin();
+    const requestHeaders = purpose ? { "x-purpose": purpose } : undefined;
     const response = await fetch(
-      `${API_URL}/api/share/${encodeURIComponent(token)}`,
+      `${origin}/api/share/${encodeURIComponent(token)}`,
       {
         cache: "no-store",
-        headers,
+        headers: requestHeaders,
       }
     );
 
@@ -36,7 +53,10 @@ export async function generateMetadata({
   params,
 }: SharePageProps): Promise<Metadata> {
   const { token } = await params;
-  const photo = await getSharedPhoto(token, "prefetch");
+  const [photo, origin] = await Promise.all([
+    getSharedPhoto(token, "prefetch"),
+    getServerOrigin(),
+  ]);
 
   if (!photo) {
     return { title: "Foto Tidak Ditemukan | Pointer Photobooth" };
@@ -44,16 +64,17 @@ export async function generateMetadata({
 
   const frameText = photo.frame ? ` dengan frame ${photo.frame.name}` : "";
   const title = `Foto Photobooth Baru${frameText}!`;
+  const absoluteImageUrl = toAbsoluteUrl(origin, photo.imageUrl);
 
   return {
     title,
     description: "Seseorang membagikan memori fotonya dengan Anda.",
     robots: { index: false, follow: false },
-    openGraph: { title, images: [toApiUrl(photo.imageUrl)] },
+    openGraph: { title, images: [absoluteImageUrl] },
     twitter: {
       card: "summary_large_image",
       title,
-      images: [toApiUrl(photo.imageUrl)],
+      images: [absoluteImageUrl],
     },
   };
 }
