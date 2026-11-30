@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://riri-frontend-three.vercel.app">Demo Live App</a> ·
-  <a href="https://riri-backend.vercel.app/health">API Health Check</a> ·
+  <a href="https://photobooth1-swart.vercel.app">Demo Live App</a> ·
+  <a href="https://photobooth1-swart.vercel.app/api/health">API Health Check</a> ·
   <a href="./docs/PRINT_BRIDGE.md">Print Bridge Docs</a> ·
   <a href="./backend/MIGRATION_GUIDE.md">Migration Guide</a>
 </p>
@@ -23,8 +23,8 @@
   <img src="https://img.shields.io/badge/TailwindCSS-4-38B2AC?logo=tailwind-css&logoColor=white" alt="TailwindCSS 4" />
   <img src="https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white" alt="Express 5" />
   <img src="https://img.shields.io/badge/Prisma-5-2D3748?logo=prisma&logoColor=white" alt="Prisma 5" />
-  <img src="https://img.shields.io/badge/Neon-PostgreSQL-00E599?logo=postgresql&logoColor=white" alt="Neon PostgreSQL" />
-  <img src="https://img.shields.io/badge/Storage-Cloudflare%20R2%20%2F%20B2-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare R2 / Backblaze B2" />
+  <img src="https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white" alt="Supabase PostgreSQL" />
+  <img src="https://img.shields.io/badge/Storage-Backblaze%20B2%20%2F%20R2-F38020?logo=cloudflare&logoColor=white" alt="Backblaze B2 / Cloudflare R2" />
 </p>
 
 ---
@@ -50,10 +50,10 @@
 
 **POINTER PHOTOBOOTH** (sebelumnya *RIRI Photobooth / Cyber-Booth*) adalah aplikasi web photobooth berbasis browser yang dirancang khusus untuk kebutuhan kiosk interaktif. Tampilan terbaru memakai biru elektrik `#0038FF`, aksen lime `#CCFF00`, tipografi *Plus Jakarta Sans*, panel membulat, serta ilustrasi printer interaktif. Landing mempertahankan karakter judul 3D, dengan ukuran yang lebih proporsional. Desain sebelumnya menggunakan estetika *Cyber-Sketch*, tipografi *Bricolage Grotesque* / *Courier Prime*, neon-yellow, cyber-purple, dan pixel-corners; keterangan ini dipertahankan sebagai riwayat desain.
 
-Sistem ini memisahkan antarmuka kiosk (*frontend*) dari layanan backend (*API & Storage*):
+Sistem ini dijalankan sebagai **1 proyek terpadu di Vercel** (`Root Directory: frontend`) yang menggabungkan antarmuka kiosk Next.js 16 dengan backend Express 5 di `/api/*`:
 - **Canvas Compositing di Browser**: Foto diproses dan digabungkan langsung pada browser klien secara instan tanpa membebani server backend, menjaga rasio asli dan resolusi master frame.
-- **Penyimpanan Terdistribusi**: Menggunakan **Neon Serverless PostgreSQL** dengan PgBouncer pooler untuk metadata transaksi cepat, serta **S3-Compatible Object Storage** (Cloudflare R2 / Backblaze B2) untuk arsip foto dan link berbagi digital.
-- **Keamanan Berbasis Token**: Foto tamu tidak diekspos publik secara langsung, melainkan melalui guest access token dengan enkripsi hash dan retensi otomatis.
+- **Penyimpanan Terdistribusi**: Menggunakan **Supabase PostgreSQL** dengan PgBouncer Transaction Pooler untuk metadata transaksi cepat, serta **S3-Compatible Object Storage** (Backblaze B2 / Cloudflare R2) untuk arsip foto dan link berbagi digital.
+- **Keamanan Berbasis Token & Batas Sesi 6 Menit**: Setiap sesi dibuka melalui token/PIN operator dari kasir dengan timer otomatis **6 menit** di layar, dan foto tamu dilindungi guest access token dengan enkripsi hash serta retensi otomatis.
 
 ---
 
@@ -61,7 +61,7 @@ Sistem ini memisahkan antarmuka kiosk (*frontend*) dari layanan backend (*API & 
 
 ### 1. Pengalaman Kiosk Tamu (Guest Kiosk Flow)
 - **Landing Screen**: Judul POINTER PHOTOBOOTH STUDIO berukuran responsif, tombol mulai yang jelas, serta kartu dekorasi memakai logo Manajemen Informatika dan D3 MI Polinela dari aset lokal. Ukuran judul, dekorasi, dan tombol disesuaikan agar tidak memenuhi layar.
-- **Otorisasi Sesi Operator**: Modal PIN yang lebih ringkas, dilengkapi keypad sentuh, untuk membuka sesi foto baru yang dikonfigurasi melalui `NEXT_PUBLIC_OPERATOR_PIN`.
+- **Otorisasi Sesi & Timer 6 Menit**: Modal token/PIN yang ringkas dilengkapi keypad sentuh untuk membuka sesi foto baru (dikonfigurasi melalui `NEXT_PUBLIC_OPERATOR_PIN`). Setiap sesi dibatasi otomatis selama **6 menit** dengan countdown real-time di header (`BoothHeader`) yang berubah warna saat `< 1 menit` dan otomatis kembali ke layar awal saat waktu habis.
 - **Pilih Frame Interaktif**: Katalog frame dengan filter kategori dinamis (`Semua`, `Aesthetic`, `Basic`, `Classic`, `Creative`, `Cute`, `Event`, `Party`, `Vintage`) lengkap dengan dialog pratinjau.
 - **Kamera Kiosk Cerdas**:
   - Live framing overlay (melihat posisi wajah langsung di dalam lubang slot frame sebelum memotret).
@@ -85,9 +85,8 @@ Sistem ini memisahkan antarmuka kiosk (*frontend*) dari layanan backend (*API & 
 - **QR Code & Tautan Digital**: Tamu dapat memindai QR Code di layar untuk langsung mengunduh hasil foto di smartphone tanpa perlu membuat akun atau login.
 - **Download Lokal**: Mendukung ekspor format `.png` (kualitas master) dan `.jpg`.
 
-### 3. Dashboard Admin & Monitoring
-- **Admin Dashboard (`/admin`)**: Dilindungi otorisasi PIN operator untuk melihat metrik total sesi, total foto tercetak, foto terunduh, serta antrean cetak aktif.
-- **Health & Readiness Check**: Endpoint `/health` dan `/ready` untuk monitoring uptime kiosk dan ketersediaan koneksi database.
+### 3. Monitoring & Health Check
+- **Health & Readiness Check**: Endpoint `/api/health` (alias `/health`) dan `/api/ready` (alias `/ready`) untuk memantau uptime aplikasi dan ketersediaan koneksi database Supabase.
 
 ---
 
@@ -130,13 +129,14 @@ flowchart LR
         Canvas["HTML5 Canvas Compositor"]
     end
 
-    subgraph Backend ["Application Layer"]
-        API["Express 5.x REST API"]
-        Prisma["Prisma ORM (Pooled Connection)"]
+    subgraph Vercel ["Vercel Unified Deployment (frontend/)"]
+        Next["Next.js 16 App Router"]
+        API["Express 5.x REST API (/api/[[...slug]])"]
+        Prisma["Prisma ORM (PgBouncer Pooler)"]
     end
 
     subgraph Cloud ["Data & Storage Layer"]
-        Neon[("Neon Serverless PostgreSQL")]
+        Supabase[("Supabase PostgreSQL")]
         S3Storage[("Backblaze B2 / Cloudflare R2 (S3-Compatible)")]
     end
 
@@ -146,8 +146,9 @@ flowchart LR
     end
 
     Kiosk --> Canvas
-    Kiosk -->|REST API Requests| API
-    API --> Prisma --> Neon
+    Kiosk -->|Same-Origin HTTPS| Next
+    Kiosk -->|Same-Origin /api/*| API
+    API --> Prisma --> Supabase
     API -->|S3 Client SDK| S3Storage
     Kiosk -.->|Opsional: Local Webhook| PrintBridge --> Printer
     Kiosk -.->|Fallback Browser Print| Printer
@@ -175,26 +176,32 @@ PHOTOBOOTH/
 │   ├── package.json
 │   └── vercel.json               # Konfigurasi deploy serverless Vercel
 │
-├── frontend/
+├── frontend/                     # Root Directory utama untuk deploy 1 project di Vercel
+│   ├── prisma/
+│   │   └── schema.prisma         # Skema Prisma PostgreSQL untuk Vercel Serverless
 │   ├── public/
-│   │   ├── frames/               # Aset frame lokal (PNG master, WebP, dan thumbnail preview)
+│   │   ├── frames/               # Aset frame lokal (9 master PNG + preview WebP)
 │   │   └── images/               # Logo Manajemen Informatika dan D3 MI Polinela
 │   ├── src/
-│   │   ├── app/                  # Next.js App Router (/admin, /share/[token], page.tsx, layout.tsx)
+│   │   ├── app/                  # Next.js App Router (/share/[token], /[token], page.tsx, layout.tsx)
+│   │   ├── pages/api/
+│   │   │   └── [[...slug]].ts    # Catch-all API route yang menjalankan Express 5 app
+│   │   ├── server/               # Runtime backend Express (app.js, controllers, routes, services, lib)
 │   │   ├── components/
-│   │   │   ├── booth/            # Layar booth (Landing, FrameSelection, Camera, PhotoReview, PhotoPreview)
+│   │   │   ├── booth/            # Layar booth (Landing, BoothHeader + timer 6 menit, FrameSelection, Camera, PhotoReview, PhotoPreview)
 │   │   │   ├── editor/           # Panel filter editing foto (EditPanel)
 │   │   │   ├── export/           # Modal QR share & unduh (ExportDialog)
 │   │   │   ├── frame/            # Komponen pemilih dan pratinjau bingkai
 │   │   │   ├── print/            # Dialog konfigurasi cetak (PrintPreviewDialog)
-│   │   │   └── ui/               # Komponen UI, header booth, serta ilustrasi/animasi ReceiptPrinter
+│   │   │   └── ui/               # Komponen UI serta ilustrasi/animasi ReceiptPrinter
 │   │   ├── hooks/                # Custom React hook (useCamera untuk webcam dan mirroring)
 │   │   ├── lib/                  # Utilitas compositor, frameMeta, API, print4R, printAdapter, printQueue
 │   │   ├── store/                # State management Zustand (useAppStore, useAuthStore, useUIStore)
 │   │   └── types/                # TypeScript interface dan tipe data
 │   ├── next.config.ts
 │   ├── package.json
-│   └── tsconfig.json
+│   ├── tsconfig.json
+│   └── vercel.json               # Konfigurasi durasi fungsi serverless Vercel
 │
 ├── docs/
 │   ├── PRINT_BRIDGE.md           # Spesifikasi kontrak lokal printer bridge
@@ -360,26 +367,29 @@ Aplikasi photobooth siap diakses melalui browser di **[http://localhost:3000](ht
 
 ## Panduan Deployment
 
-### Deploy Frontend (Vercel)
-1. Hubungkan repositori GitHub ke akun Vercel.
-2. Atur **Root Directory** ke: `frontend`.
-3. Masukkan Environment Variable:
-   - `NEXT_PUBLIC_API_URL`: URL backend produksi (contoh: `https://api-photobooth.domain.com`).
-   - `NEXT_PUBLIC_OPERATOR_PIN`: PIN rahasia operator kiosk sesuai kebutuhan acara.
-4. Pastikan domain live menggunakan protokol **HTTPS** agar browser mengizinkan akses ke kamera perangkat.
+### Deploy Terpadu 1 Project (Vercel + Supabase)
+Seluruh frontend Next.js 16 dan backend Express API (`/api/*`) berjalan dalam **1 project Vercel**:
 
-### Deploy Backend (Vercel Serverless / VPS / Render)
-1. Jika menggunakan Vercel, atur **Root Directory** ke: `backend`.
-2. Masukkan seluruh environment variable dari tabel Backend di atas.
-3. Jalankan migrasi Prisma pada database produksi:
+1. Hubungkan repositori GitHub ke akun Vercel.
+2. Atur **Root Directory** ke: `frontend` (Framework Preset: `Next.js`, Build Command default `npm run build` sudah menjalankan `prisma generate && next build`).
+3. Masukkan **Environment Variables** di Vercel Project Settings:
+   - `DATABASE_URL`: **Supabase Transaction Pooler URL (port `6543`)** dengan `?pgbouncer=true`
+   - `PRISMA_PGBOUNCER`: `true`
+   - `STORAGE_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
+   - `JWT_SECRET`: string acak minimal 32 karakter
+   - `NEXT_PUBLIC_OPERATOR_PIN`: token/PIN rahasia operator kasir
+   - `TRUST_PROXY`: `1`
+   - **Kosongkan / jangan isi `NEXT_PUBLIC_API_URL`** agar frontend memanggil `/api/*` di domain yang sama (*same-origin*).
+4. Sinkronkan skema Prisma ke Supabase menggunakan **Session Pooler URL (port `5432`, mendukung IPv4)**:
    ```bash
-   npx prisma migrate deploy
-   node prisma/seed.js
+   cd frontend
+   npx prisma db push
    ```
-4. Verifikasi deployment melalui endpoint:
-   - `https://your-backend.domain.com/health` ➔ `{"status": "ok"}`
-   - `https://your-backend.domain.com/ready` ➔ `{"status": "ready"}`
-   - `https://your-backend.domain.com/api/frames` ➔ daftar frame aktif
+5. Verifikasi deployment melalui endpoint:
+   - `https://photobooth1-swart.vercel.app/` ➔ halaman utama kiosk
+   - `https://photobooth1-swart.vercel.app/api/health` ➔ `{"status": "ok"}`
+   - `https://photobooth1-swart.vercel.app/api/ready` ➔ `{"status": "ready"}`
+   - `https://photobooth1-swart.vercel.app/api/frames` ➔ 10 katalog frame aktif
 
 ---
 
@@ -434,6 +444,14 @@ Untuk browser print, pilih kertas **4 × 6 inci / 4R**, **skala 100%**, **margin
 ---
 
 ## Pembaruan Terbaru
+
+### 30 November 2026
+
+- **Deploy Terpadu 1 Project di Vercel**: Backend Express 5 + Prisma digabungkan ke dalam `frontend/` melalui catch-all API route `src/pages/api/[[...slug]].ts` dengan komunikasi *same-origin* (`/api/*`).
+- **Migrasi Database ke Supabase PostgreSQL**: Menggunakan Supabase Transaction Pooler (`6543`) untuk runtime serverless Vercel dan Session Pooler (`5432`) untuk sinkronisasi skema Prisma.
+- **Pembersihan Katalog Frame**: 10 frame lama yang aset gambarnya sudah tidak tersedia dihapus dari database sehingga hanya 10 frame aktif (`Tanpa Frame` + 9 master PNG lokal) yang tampil bersih.
+- **Timer Sesi Otomatis 6 Menit**: Setiap sesi yang dibuka melalui token kasir dibatasi otomatis selama 6 menit dengan countdown live di `BoothHeader` dan auto-reset saat waktu habis.
+- **Penyederhanaan Operasional**: Menghapus halaman dashboard `/admin` dan popup idle lama (`SessionTimeout`) agar alur kasir dan booth lebih ringkas.
 
 ### 17 November 2026
 
