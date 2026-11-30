@@ -273,6 +273,38 @@ const MOCK_FRAMES = [
     slots: [
       { x: 0.0955, y: 0.0771, width: 0.7969, height: 0.7891 }
     ]
+  },
+  {
+    name: 'Panasea Rumahsakit',
+    category: 'Creative',
+    imageUrl: '/frames/Panasea Rumahsakit.png',
+    previewImageUrl: '/frames/Panasea Rumahsakit-preview.webp',
+    masterImageUrl: '/frames/Panasea Rumahsakit.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0425, y: 0.0303, width: 0.4135, height: 0.2734 },
+      { x: 0.5455, y: 0.0303, width: 0.4120, height: 0.2734 },
+      { x: 0.0425, y: 0.3623, width: 0.4135, height: 0.2754 },
+      { x: 0.5455, y: 0.3623, width: 0.4120, height: 0.2754 },
+      { x: 0.0425, y: 0.6963, width: 0.4135, height: 0.2744 },
+      { x: 0.5455, y: 0.6963, width: 0.4120, height: 0.2744 }
+    ]
+  },
+  {
+    name: 'Dongker',
+    category: 'Aesthetic',
+    imageUrl: '/frames/Dongker.png',
+    previewImageUrl: '/frames/Dongker-preview.webp',
+    masterImageUrl: '/frames/Dongker.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.1217, y: 0.0889, width: 0.3167, height: 0.2227 },
+      { x: 0.5513, y: 0.0889, width: 0.3167, height: 0.2227 },
+      { x: 0.1217, y: 0.4092, width: 0.3167, height: 0.2227 },
+      { x: 0.5513, y: 0.4092, width: 0.3167, height: 0.2227 },
+      { x: 0.1217, y: 0.7285, width: 0.3167, height: 0.2227 },
+      { x: 0.5513, y: 0.7285, width: 0.3167, height: 0.2227 }
+    ]
   }
 ];
 
