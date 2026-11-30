@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store/useAppStore";
+import { API_URL } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
@@ -19,40 +20,63 @@ export function LandingScreen() {
   const { resetSession, openSession } = useAppStore();
   const [isExiting, setIsExiting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-  const [operatorConfirmed, setOperatorConfirmed] = useState(false);
-  const [operatorPin, setOperatorPin] = useState("");
+  const [sessionToken, setSessionToken] = useState("");
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [isActivating, setIsActivating] = useState(false);
   const startButtonRef = useRef<HTMLButtonElement>(null);
   const paymentDialogRef = useRef<HTMLDivElement>(null);
   const pinInputRef = useRef<HTMLInputElement>(null);
 
-  const correctPin = process.env.NEXT_PUBLIC_OPERATOR_PIN || "0606";
-
-  const updatePin = (nextPin: string) => {
-    const trimmed = nextPin.slice(0, 8);
-    setOperatorPin(trimmed);
-    setOperatorConfirmed(trimmed === correctPin);
+  const updateToken = (nextValue: string) => {
+    const digitsOnly = nextValue.replace(/\D/g, "").slice(0, 6);
+    setSessionToken(digitsOnly);
+    if (tokenError) setTokenError(null);
   };
 
   const handleStart = () => {
-    setOperatorConfirmed(false);
-    setOperatorPin("");
+    setSessionToken("");
+    setTokenError(null);
+    setIsActivating(false);
     setIsPaymentDialogOpen(true);
   };
 
   const handleClosePaymentDialog = () => {
+    if (isActivating) return;
     setIsPaymentDialogOpen(false);
-    setOperatorConfirmed(false);
-    setOperatorPin("");
+    setSessionToken("");
+    setTokenError(null);
   };
 
-  const handleConfirmPayment = () => {
-    if (!operatorConfirmed) return;
-    setIsPaymentDialogOpen(false);
-    setIsExiting(true);
-    setTimeout(() => {
-      resetSession();
-      openSession();
-    }, 280);
+  const handleConfirmPayment = async () => {
+    if (sessionToken.length < 6 || isActivating) return;
+    setIsActivating(true);
+    setTokenError(null);
+
+    try {
+      const response = await fetch(`${API_URL}/api/sessions/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: sessionToken }),
+      });
+
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success || !payload?.data) {
+        setTokenError(payload?.message || "Token tidak valid. Periksa kembali kode dari kasir.");
+        setIsActivating(false);
+        return;
+      }
+
+      const { code, expiresAt } = payload.data as { code: string; expiresAt: string };
+      setIsPaymentDialogOpen(false);
+      setIsExiting(true);
+      setTimeout(() => {
+        resetSession();
+        openSession({ code, expiresAt });
+      }, 280);
+    } catch {
+      setTokenError("Gagal menghubungi server. Coba lagi sebentar.");
+      setIsActivating(false);
+    }
   };
 
   useEffect(() => {
@@ -432,13 +456,13 @@ export function LandingScreen() {
                     id="payment-confirmation-title"
                     className="text-sm font-black uppercase tracking-tight text-black"
                   >
-                    OTORISASI OPERATOR
+                    MASUKKAN TOKEN SESI
                   </h2>
                   <p
                     id="payment-confirmation-description"
                     className="text-[11px] leading-relaxed font-bold text-black/60 mt-0.5"
                   >
-                    Masukkan PIN untuk membuka sesi foto baru
+                    Bayar di kasir untuk mendapatkan token 6 digit (durasi 6 menit)
                   </p>
                 </div>
               </div>
@@ -455,25 +479,34 @@ export function LandingScreen() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                handleConfirmPayment();
+                void handleConfirmPayment();
               }}
               className="mt-4 flex flex-col gap-3"
             >
               <input
                 ref={pinInputRef}
-                type="password"
+                type="text"
                 inputMode="numeric"
-                placeholder="••••"
-                maxLength={8}
-                value={operatorPin}
-                onChange={(e) => updatePin(e.target.value)}
-                className={`w-full rounded-xl border-2 px-3 py-2.5 text-center font-mono text-xl font-black tracking-[0.5em] text-black transition-all focus:outline-none ${
-                  operatorConfirmed
+                placeholder="000000"
+                maxLength={6}
+                value={sessionToken}
+                onChange={(e) => updateToken(e.target.value)}
+                disabled={isActivating}
+                className={`w-full rounded-xl border-2 px-3 py-2.5 text-center font-mono text-2xl font-black tracking-[0.4em] text-black transition-all focus:outline-none ${
+                  tokenError
+                    ? "bg-red-50 border-red-400"
+                    : sessionToken.length === 6
                     ? "bg-[#CCFF00]/30 border-[#0038FF] ring-4 ring-[#CCFF00]"
                     : "bg-[#F8F9FA] border-gray-200 focus:border-[#0038FF] focus:bg-white"
                 }`}
                 autoFocus
               />
+
+              {tokenError && (
+                <p className="text-xs font-bold text-red-600 text-center bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                  {tokenError}
+                </p>
+              )}
 
               {/* Touch Keypad */}
               <div className="grid grid-cols-3 gap-1.5">
@@ -481,30 +514,34 @@ export function LandingScreen() {
                   <button
                     key={digit}
                     type="button"
-                    onClick={() => updatePin(operatorPin + digit)}
-                    className="min-h-11 rounded-xl bg-[#F8F9FA] hover:bg-[#0038FF] hover:text-white active:scale-95 border border-gray-200 text-black font-black text-base transition-all cursor-pointer"
+                    disabled={isActivating}
+                    onClick={() => updateToken(sessionToken + digit)}
+                    className="min-h-11 rounded-xl bg-[#F8F9FA] hover:bg-[#0038FF] hover:text-white active:scale-95 border border-gray-200 text-black font-black text-base transition-all cursor-pointer disabled:opacity-50"
                   >
                     {digit}
                   </button>
                 ))}
                 <button
                   type="button"
-                  onClick={() => updatePin("")}
-                  className="min-h-11 rounded-xl bg-gray-100 hover:bg-gray-200 text-black/70 font-black text-[11px] uppercase transition-colors cursor-pointer"
+                  disabled={isActivating}
+                  onClick={() => updateToken("")}
+                  className="min-h-11 rounded-xl bg-gray-100 hover:bg-gray-200 text-black/70 font-black text-[11px] uppercase transition-colors cursor-pointer disabled:opacity-50"
                 >
                   RESET
                 </button>
                 <button
                   type="button"
-                  onClick={() => updatePin(operatorPin + "0")}
-                  className="min-h-11 rounded-xl bg-[#F8F9FA] hover:bg-[#0038FF] hover:text-white active:scale-95 border border-gray-200 text-black font-black text-base transition-all cursor-pointer"
+                  disabled={isActivating}
+                  onClick={() => updateToken(sessionToken + "0")}
+                  className="min-h-11 rounded-xl bg-[#F8F9FA] hover:bg-[#0038FF] hover:text-white active:scale-95 border border-gray-200 text-black font-black text-base transition-all cursor-pointer disabled:opacity-50"
                 >
                   0
                 </button>
                 <button
                   type="button"
-                  onClick={() => updatePin(operatorPin.slice(0, -1))}
-                  className="min-h-11 rounded-xl bg-gray-100 hover:bg-gray-200 text-black flex items-center justify-center transition-colors cursor-pointer"
+                  disabled={isActivating}
+                  onClick={() => updateToken(sessionToken.slice(0, -1))}
+                  className="min-h-11 rounded-xl bg-gray-100 hover:bg-gray-200 text-black flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                   aria-label="Hapus karakter terakhir"
                 >
                   <span className="material-symbols-outlined text-lg">
@@ -516,20 +553,21 @@ export function LandingScreen() {
               <div className="mt-1 grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={isActivating}
                   onClick={handleClosePaymentDialog}
-                  className="min-h-11 py-2.5 px-3 rounded-full bg-[#F8F9FA] hover:bg-gray-200 text-black font-black text-xs uppercase border border-gray-200 transition-colors cursor-pointer"
+                  className="min-h-11 py-2.5 px-3 rounded-full bg-[#F8F9FA] hover:bg-gray-200 text-black font-black text-xs uppercase border border-gray-200 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   BATAL
                 </button>
                 <button
                   type="submit"
-                  disabled={!operatorConfirmed}
+                  disabled={sessionToken.length < 6 || isActivating}
                   className="min-h-11 py-2.5 px-3 rounded-full bg-[#CCFF00] hover:bg-[#b8e600] text-black font-black text-xs uppercase border-2 border-black/10 shadow-lg disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <span className="material-symbols-outlined text-lg">
-                    lock_open
+                    {isActivating ? "hourglass_top" : "lock_open"}
                   </span>
-                  BUKA SESI
+                  {isActivating ? "MEMERIKSA..." : "MULAI SESI"}
                 </button>
               </div>
             </form>

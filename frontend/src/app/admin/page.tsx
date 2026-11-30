@@ -6,6 +6,7 @@ import { API_URL } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { AdminPhoto, AdminPhotoQueue } from "@/components/admin/AdminPhotoQueue";
+import { AdminSessionTokens, SessionTokenItem } from "@/components/admin/AdminSessionTokens";
 
 interface AdminMetrics {
   totalUsers: number;
@@ -24,13 +25,14 @@ export default function AdminDashboardPage() {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [photos, setPhotos] = useState<AdminPhoto[]>([]);
+  const [sessionTokens, setSessionTokens] = useState<SessionTokenItem[]>([]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     const correctPin = process.env.NEXT_PUBLIC_OPERATOR_PIN || "0606";
     if (pin === correctPin) {
       setIsAuthenticated(true);
-      fetchData();
+      void fetchData(pin);
     } else {
       showToast("PIN salah", "error");
     }
@@ -39,14 +41,18 @@ export default function AdminDashboardPage() {
   const handleLogout = () => {
     setIsAuthenticated(false);
     setPin("");
+    setSessionTokens([]);
   };
 
-  const fetchData = async () => {
+  const fetchData = async (activePin = pin) => {
     setIsLoading(true);
     try {
-      const [metricsResponse, photosResponse] = await Promise.all([
+      const [metricsResponse, photosResponse, tokensResponse] = await Promise.all([
         fetch(`${API_URL}/api/admin/metrics`),
         fetch(`${API_URL}/api/admin/photos?limit=50`),
+        fetch(`${API_URL}/api/sessions?limit=30`, {
+          headers: { "x-operator-pin": activePin },
+        }),
       ]);
       const data =
         metricsResponse.ok &&
@@ -58,6 +64,11 @@ export default function AdminDashboardPage() {
         photosResponse.headers.get("content-type")?.includes("application/json")
           ? await photosResponse.json().catch(() => null)
           : null;
+      const tokensData =
+        tokensResponse.ok &&
+        tokensResponse.headers.get("content-type")?.includes("application/json")
+          ? await tokensResponse.json().catch(() => null)
+          : null;
 
       if (data?.success) {
         setMetrics(data.data);
@@ -66,6 +77,8 @@ export default function AdminDashboardPage() {
       }
       if (photosData?.success && Array.isArray(photosData.data))
         setPhotos(photosData.data);
+      if (tokensData?.success && Array.isArray(tokensData.data))
+        setSessionTokens(tokensData.data);
     } catch {
       showToast("Terjadi kesalahan saat menghubungi server.", "error");
     } finally {
@@ -167,6 +180,12 @@ export default function AdminDashboardPage() {
             </Button>
           </div>
         </div>
+
+        <AdminSessionTokens
+          operatorPin={pin}
+          tokens={sessionTokens}
+          onRefresh={() => fetchData(pin)}
+        />
 
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">

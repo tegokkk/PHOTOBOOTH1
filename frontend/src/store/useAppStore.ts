@@ -33,8 +33,11 @@ interface AppState {
   currentStep: AppStep;
   setCurrentStep: (step: AppStep) => void;
   isSessionOpen: boolean;
-  openSession: () => void;
+  sessionCode: string | null;
+  sessionExpiresAt: string | null;
+  openSession: (session?: { code: string; expiresAt: string }) => void;
   closeSession: () => void;
+  endSession: (reason?: 'completed' | 'expired') => Promise<void>;
 
   // ── Captured photos ───────────────────────────────────────
   // Array: one dataUrl per slot (multi-slot frames) or one element
@@ -88,8 +91,38 @@ export const useAppStore = create<AppState>()(
       currentStep: 'landing',
       setCurrentStep: (step) => set({ currentStep: step }),
       isSessionOpen: false,
-      openSession: () => set({ isSessionOpen: true, currentStep: 'frame-selection' }),
-      closeSession: () => set({ isSessionOpen: false, currentStep: 'landing' }),
+      sessionCode: null,
+      sessionExpiresAt: null,
+      openSession: (session) =>
+        set({
+          isSessionOpen: true,
+          currentStep: 'frame-selection',
+          sessionCode: session?.code ?? null,
+          sessionExpiresAt:
+            session?.expiresAt ?? new Date(Date.now() + 6 * 60 * 1000).toISOString(),
+        }),
+      closeSession: () =>
+        set({
+          isSessionOpen: false,
+          currentStep: 'landing',
+          sessionCode: null,
+          sessionExpiresAt: null,
+        }),
+      endSession: async (reason = 'completed') => {
+        const code = get().sessionCode;
+        get().resetSession();
+        if (code) {
+          try {
+            await fetch(`${API_URL}/api/sessions/complete`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ code, reason }),
+            });
+          } catch (error) {
+            console.warn('Failed to complete session token:', error);
+          }
+        }
+      },
 
       // ── Captured photos ─────────────────────────────────────
       capturedPhotos: [],
@@ -167,6 +200,8 @@ export const useAppStore = create<AppState>()(
       resetSession: () => set({
         currentStep: 'landing',
         isSessionOpen: false,
+        sessionCode: null,
+        sessionExpiresAt: null,
         selectedFrameId: null,
         capturedPhotos: [],
         capturedPhotoMirrors: [],

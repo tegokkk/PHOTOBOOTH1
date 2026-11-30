@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { useAppStore } from "@/store/useAppStore";
 
 interface BoothHeaderProps {
   currentStep: 1 | 2 | 3 | 4;
@@ -14,7 +15,36 @@ const STEPS = [
   { step: 4 as const, label: "4. HASIL & CETAK", icon: "print" },
 ];
 
+function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 export function BoothHeader({ currentStep, rightSlot }: BoothHeaderProps) {
+  const sessionExpiresAt = useAppStore((state) => state.sessionExpiresAt);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!sessionExpiresAt) {
+      setRemainingSeconds(null);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const diff = Math.ceil((new Date(sessionExpiresAt).getTime() - Date.now()) / 1000);
+      setRemainingSeconds(Math.max(0, diff));
+    };
+
+    updateRemaining();
+    const interval = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(interval);
+  }, [sessionExpiresAt]);
+
+  const isCritical = remainingSeconds !== null && remainingSeconds <= 30;
+  const isWarning = remainingSeconds !== null && remainingSeconds > 30 && remainingSeconds <= 60;
+
   return (
     <header className="sticky top-0 z-50 w-full bg-[#0038FF]/90 backdrop-blur-md border-b border-white/15">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
@@ -41,7 +71,7 @@ export function BoothHeader({ currentStep, rightSlot }: BoothHeaderProps) {
           </div>
         </div>
 
-        {/* Center Pill Stepper (matching hero.tsx navbar links) */}
+        {/* Center Pill Stepper */}
         <nav
           aria-label="Tahapan sesi foto"
           className="hidden xl:flex items-center gap-2"
@@ -70,12 +100,29 @@ export function BoothHeader({ currentStep, rightSlot }: BoothHeaderProps) {
           })}
         </nav>
 
-        {/* Right Status Pill */}
+        {/* Right Countdown + Status Pill */}
         <div className="flex items-center gap-2 shrink-0">
-          {rightSlot ?? (
-            <span className="px-4 py-1.5 rounded-full border border-white text-white text-xs font-bold bg-white/10 backdrop-blur-xs">
-              SESI AKTIF
+          {remainingSeconds !== null && (
+            <span
+              title="Sisa waktu sesi foto"
+              className={`px-3.5 py-1.5 rounded-full border text-xs font-black font-mono tracking-wider flex items-center gap-1.5 shadow-sm transition-colors ${
+                isCritical
+                  ? "bg-red-600 text-white border-white animate-pulse"
+                  : isWarning
+                  ? "bg-amber-400 text-black border-white"
+                  : "bg-[#CCFF00] text-black border-white"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]">timer</span>
+              <span>{formatCountdown(remainingSeconds)}</span>
             </span>
+          )}
+          {rightSlot ?? (
+            remainingSeconds === null && (
+              <span className="px-4 py-1.5 rounded-full border border-white text-white text-xs font-bold bg-white/10 backdrop-blur-xs">
+                SESI AKTIF
+              </span>
+            )
           )}
         </div>
       </div>

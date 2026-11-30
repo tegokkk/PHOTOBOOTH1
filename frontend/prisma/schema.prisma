@@ -113,3 +113,20 @@ model PrintJob {
   @@index([createdAt])
   @@map("print_jobs")
 }
+
+model SessionToken {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  durationSeconds Int       @default(360) @map("duration_seconds")
+  status          String    @default("unused") // unused, active, completed, expired, revoked
+  note            String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  activatedAt     DateTime? @map("activated_at")
+  expiresAt       DateTime? @map("expires_at")
+  completedAt     DateTime? @map("completed_at")
+
+  @@index([code])
+  @@index([status])
+  @@index([createdAt])
+  @@map("session_tokens")
+}
