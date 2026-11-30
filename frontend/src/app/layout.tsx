@@ -4,7 +4,6 @@ import { ToastContainer } from "@/components/ui/Toast";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import TopAppBar from "@/components/ui/TopAppBar";
 import { GlobalDebounce } from "@/components/ui/GlobalDebounce";
-import { SessionTimeout } from "@/components/booth/SessionTimeout";
 
 export const metadata: Metadata = {
   title: "Pointer Photobooth Studio",
@@ -39,7 +38,6 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col font-sans bg-[#F8FAFC] text-[#0F172A] overflow-x-hidden">
         {/* Global Debounce for all clicks */}
         <GlobalDebounce />
-        <SessionTimeout />
 
         {/* TopAppBar */}
         <TopAppBar />
