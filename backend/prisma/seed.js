@@ -321,6 +321,82 @@ const MOCK_FRAMES = [
       { x: 0.0704, y: 0.6855, width: 0.3666, height: 0.1748 },
       { x: 0.5645, y: 0.6816, width: 0.3651, height: 0.1738 }
     ]
+  },
+  {
+    name: 'Kirby Sparkle',
+    category: 'Cute',
+    imageUrl: '/frames/Kirby Sparkle.png',
+    previewImageUrl: '/frames/Kirby Sparkle-preview.webp',
+    masterImageUrl: '/frames/Kirby Sparkle.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.1055, y: 0.1198, width: 0.791, height: 0.4375 },
+      { x: 0.1113, y: 0.6081, width: 0.3711, height: 0.332 },
+      { x: 0.5273, y: 0.6081, width: 0.3691, height: 0.3333 }
+    ]
+  },
+  {
+    name: 'Pointer Red Collage',
+    category: 'Creative',
+    imageUrl: '/frames/Pointer Red Collage.png',
+    previewImageUrl: '/frames/Pointer Red Collage-preview.webp',
+    masterImageUrl: '/frames/Pointer Red Collage.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0391, y: 0.043, width: 0.3438, height: 0.1654 },
+      { x: 0.4004, y: 0.0508, width: 0.2598, height: 0.181 },
+      { x: 0.6797, y: 0.0299, width: 0.2578, height: 0.194 },
+      { x: 0.0508, y: 0.2904, width: 0.8945, height: 0.3672 },
+      { x: 0.0391, y: 0.7552, width: 0.2617, height: 0.1888 },
+      { x: 0.3223, y: 0.7943, width: 0.3379, height: 0.1849 },
+      { x: 0.6758, y: 0.7552, width: 0.2871, height: 0.2253 }
+    ]
+  },
+  {
+    name: 'Pointer Green Nusantara',
+    category: 'Creative',
+    imageUrl: '/frames/pointer-green-nusantara.png',
+    previewImageUrl: '/frames/pointer-green-nusantara-preview.webp',
+    masterImageUrl: '/frames/pointer-green-nusantara.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.1094, y: 0.1198, width: 0.2793, height: 0.2487 },
+      { x: 0.6113, y: 0.1198, width: 0.2793, height: 0.2643 },
+      { x: 0.1094, y: 0.4115, width: 0.2793, height: 0.263 },
+      { x: 0.6113, y: 0.4115, width: 0.2793, height: 0.2487 },
+      { x: 0.1094, y: 0.7005, width: 0.2793, height: 0.263 },
+      { x: 0.6113, y: 0.7005, width: 0.2793, height: 0.263 }
+    ]
+  },
+  {
+    name: 'Sore Vintage',
+    category: 'Vintage',
+    imageUrl: '/frames/sore-no-photomatics-4x.png',
+    previewImageUrl: '/frames/sore-no-photomatics-4x-preview.webp',
+    masterImageUrl: '/frames/sore-no-photomatics-4x.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0605, y: 0.1706, width: 0.377, height: 0.2669 },
+      { x: 0.5645, y: 0.1706, width: 0.375, height: 0.2669 },
+      { x: 0.0391, y: 0.5091, width: 0.4063, height: 0.3307 },
+      { x: 0.5449, y: 0.5091, width: 0.4063, height: 0.3398 }
+    ]
+  },
+  {
+    name: 'Arcade Machine',
+    category: 'Party',
+    imageUrl: '/frames/arcade-no-qr-4x.png',
+    previewImageUrl: '/frames/arcade-no-qr-4x-preview.webp',
+    masterImageUrl: '/frames/arcade-no-qr-4x.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0547, y: 0.0938, width: 0.3965, height: 0.2305 },
+      { x: 0.5488, y: 0.0938, width: 0.3945, height: 0.2305 },
+      { x: 0.0547, y: 0.3372, width: 0.3965, height: 0.2305 },
+      { x: 0.5488, y: 0.3372, width: 0.3945, height: 0.2305 },
+      { x: 0.0547, y: 0.5807, width: 0.3965, height: 0.2305 },
+      { x: 0.5488, y: 0.5807, width: 0.3945, height: 0.2305 }
+    ]
   }
 ];
 
