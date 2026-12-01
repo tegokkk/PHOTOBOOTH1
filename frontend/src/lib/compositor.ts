@@ -93,21 +93,44 @@ function sharpenPhoto(photo: HTMLImageElement, strength = 0.24): DrawablePhoto {
 
 function encodeCompositeDataUrl(
   canvas: HTMLCanvasElement,
-  format: 'png' | 'jpg'
+  format: 'png' | 'jpg',
+  forServerUpload = false
 ): string {
   if (format === 'png') {
     return canvas.toDataURL('image/png', 1.0);
   }
 
+  if (!forServerUpload) {
+    return canvas.toDataURL('image/jpeg', 0.98);
+  }
+
   // Try highest JPEG clarity first; step down only if payload nears serverless body limits.
   const maxSafeLength = 4_200_000;
-  for (const quality of [0.97, 0.93, 0.88]) {
+  for (const quality of [0.97, 0.94, 0.90]) {
     const encoded = canvas.toDataURL('image/jpeg', quality);
-    if (encoded.length <= maxSafeLength || quality === 0.88) {
+    if (encoded.length <= maxSafeLength || quality === 0.90) {
       return encoded;
     }
   }
   return canvas.toDataURL('image/jpeg', 0.92);
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  format: 'png' | 'jpg'
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+    const quality = format === 'jpg' ? 0.98 : 1.0;
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Gagal membuat file gambar dari canvas'));
+      },
+      mime,
+      quality
+    );
+  });
 }
 
 /**
@@ -174,14 +197,18 @@ function drawPhotoIntoSlot(
  * @param brightness/contrast/saturation  CSS filter values (default 100).
  * @param format     'png' | 'jpg'
  */
-export async function compositeToDataUrl(
+/**
+ * Renders the composite onto an HTMLCanvasElement at native 1:1 frame resolution
+ * (avoiding fractional resampling blur on master frames).
+ */
+async function renderCompositeCanvas(
   photoUrls: string | string[],
   frame: FrameData | null,
   brightness = 100,
   contrast = 100,
   saturation = 100,
-  format: 'png' | 'jpg' = 'png'
-): Promise<string> {
+  options: { maxDimension?: number } = {}
+): Promise<HTMLCanvasElement> {
   const photos = Array.isArray(photoUrls) ? photoUrls : [photoUrls];
   const filters = { brightness, contrast, saturation };
 
@@ -194,38 +221,37 @@ export async function compositeToDataUrl(
     const rawPhoto = await loadImage(photos[0]);
     const enhanced = sharpenPhoto(rawPhoto);
     const { width, height } = getDrawableSize(enhanced);
-    const minHeight = 2400;
-    const scale = height < minHeight ? minHeight / height : 1;
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
+    canvas.width = width;
+    canvas.height = height;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
 
     drawPhotoIntoSlot(ctx, enhanced, 0, 0, canvas.width, canvas.height, filters);
 
-    return encodeCompositeDataUrl(canvas, format);
+    return canvas;
   }
 
   // ── Load frame PNG ──────────────────────────────────────────────────────────
-  // Build correct URL (frames are served from /public/frames/... → /frames/...)
   const frameImg = await loadImage(getFrameMasterUrl(frame));
+  const natW = frameImg.naturalWidth;
+  const natH = frameImg.naturalHeight;
 
-  // Target ultra-HD resolution (3600px+ height, ~600 DPI on 4R) while capping max dimension
-  // at 4800px so frame artwork, typography, and photos stay sharp without exhausting mobile RAM.
-  const minTargetHeight = 3600;
-  const maxTargetDimension = 4800;
+  // Preserve 1:1 native pixel resolution for HD frames (>= 1800px tall) so frame
+  // artwork & text are never softened by fractional Canvas upscaling/downscaling.
+  // For smaller source frames (< 1800px tall), use at most 2x integer scale so
+  // webcam photos stay sharp without turning the frame into blurry bilinear soup.
   let scale = 1;
-
-  const maxNatural = Math.max(frameImg.naturalWidth, frameImg.naturalHeight);
-  if (frameImg.naturalHeight < minTargetHeight) {
-    scale = minTargetHeight / frameImg.naturalHeight;
-  }
-  if (maxNatural * scale > maxTargetDimension) {
-    scale = maxTargetDimension / maxNatural;
+  if (natH < 1800) {
+    scale = natH <= 1100 ? 2 : 1;
   }
 
-  canvas.width = Math.round(frameImg.naturalWidth * scale);
-  canvas.height = Math.round(frameImg.naturalHeight * scale);
+  const maxNatural = Math.max(natW, natH);
+  if (options.maxDimension && maxNatural * scale > options.maxDimension) {
+    scale = options.maxDimension / maxNatural;
+  }
+
+  canvas.width = Math.round(natW * scale);
+  canvas.height = Math.round(natH * scale);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
@@ -240,18 +266,43 @@ export async function compositeToDataUrl(
     return crisp;
   };
 
+  // Draw the frame 1:1 when unscaled (disable smoothing so pixels copy losslessly);
+  // when a low-res frame had to be upscaled, apply a subtle crisp pass after drawing.
+  const drawFrameOverlay = () => {
+    ctx.save();
+    if (scale === 1) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const frameLayer = document.createElement('canvas');
+      frameLayer.width = canvas.width;
+      frameLayer.height = canvas.height;
+      const fCtx = frameLayer.getContext('2d');
+      if (fCtx) {
+        fCtx.imageSmoothingEnabled = true;
+        fCtx.imageSmoothingQuality = 'high';
+        fCtx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(frameLayer, 0, 0);
+      } else {
+        ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+      }
+    }
+    ctx.restore();
+  };
+
   // ── Case 2: Frame with slot metadata (multi or single slot) ────────────────
   const meta = getFrameMetaFromFrame(frame);
 
   if (meta && meta.slots.length > 0) {
-    // Clear to white (most frames have white/coloured background)
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // 1. Preload & sharpen all photos concurrently
     const loadedPhotos = await Promise.all(
       meta.slots.map(async (_, i) => {
-        const photoUrl = photos[Math.min(i, photos.length - 1)]; // fallback to last photo
+        const photoUrl = photos[Math.min(i, photos.length - 1)];
         return loadAndSharpen(photoUrl);
       })
     );
@@ -266,35 +317,44 @@ export async function compositeToDataUrl(
       const slotW = slot.width * canvas.width;
       const slotH = slot.height * canvas.height;
 
-      // Make sure we save and restore state inside drawPhotoIntoSlot so we don't clip the rest of the photos
       drawPhotoIntoSlot(ctx, photo, slotX, slotY, slotW, slotH, filters, slot.rotation || 0);
     }
 
-    // 3. Draw frame PNG ON TOP (This requires the frame to have transparent holes!)
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
-    ctx.restore();
+    // 3. Draw frame PNG ON TOP at native sharpness
+    drawFrameOverlay();
   } else {
     // ── Case 3: Frame with imageUrl but NO slot metadata ─────────────────────
-    // Clear canvas
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Photo fills the full canvas (BEHIND)
     const photo = await loadAndSharpen(photos[0]);
     drawPhotoIntoSlot(ctx, photo, 0, 0, canvas.width, canvas.height, filters);
 
-    // Draw frame ON TOP
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
-    ctx.restore();
+    drawFrameOverlay();
   }
 
-  return encodeCompositeDataUrl(canvas, format);
+  return canvas;
+}
+
+export async function compositeToDataUrl(
+  photoUrls: string | string[],
+  frame: FrameData | null,
+  brightness = 100,
+  contrast = 100,
+  saturation = 100,
+  format: 'png' | 'jpg' = 'png'
+): Promise<string> {
+  // Cap dimension only when encoding JPEG for cloud QR upload to stay under serverless payload limits
+  const maxDimension = format === 'jpg' ? 4200 : undefined;
+  const canvas = await renderCompositeCanvas(
+    photoUrls,
+    frame,
+    brightness,
+    contrast,
+    saturation,
+    { maxDimension }
+  );
+  return encodeCompositeDataUrl(canvas, format, format === 'jpg');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -302,8 +362,8 @@ export async function compositeToDataUrl(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Composites and triggers a browser download.
- * Returns the dataUrl for optional backend upload.
+ * Composites at full native master resolution and triggers a browser download
+ * via Blob URL (avoiding data-URL length truncation and unnecessary JPEG recompression).
  */
 export async function compositeAndDownload(
   photoUrls: string | string[],
@@ -313,17 +373,25 @@ export async function compositeAndDownload(
   saturation: number,
   format: 'png' | 'jpg' = 'png'
 ): Promise<string> {
-  const dataUrl = await compositeToDataUrl(
-    photoUrls, frame, brightness, contrast, saturation, format
+  const canvas = await renderCompositeCanvas(
+    photoUrls,
+    frame,
+    brightness,
+    contrast,
+    saturation
   );
+
+  const blob = await canvasToBlob(canvas, format);
+  const blobUrl = URL.createObjectURL(blob);
 
   const ext = format === 'jpg' ? 'jpg' : 'png';
   const link = document.createElement('a');
   link.download = `photobooth_${Date.now()}.${ext}`;
-  link.href = dataUrl;
+  link.href = blobUrl;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
 
-  return dataUrl;
+  return blobUrl;
 }
