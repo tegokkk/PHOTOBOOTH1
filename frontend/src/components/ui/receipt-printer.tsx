@@ -161,7 +161,7 @@ export function ReceiptPrinter({
       }),
       frac: motionValue(0),
     };
-    setStrip((s) => [...s, r]);
+    setStrip((s) => [r, ...s]);
     setPhase("printing");
     onPrint?.(order.current);
 
@@ -256,12 +256,12 @@ export function ReceiptPrinter({
     d.lt = e.timeStamp;
     const dx = e.clientX - d.x0;
     const dy = e.clientY - d.y0;
-    // stretch with resistance; pushing it back into the printer does nothing
+    // stretch downward/sideways with resistance; pushing it back up into the printer does nothing
     pullX.set(dx * 0.3);
-    pullY.set(Math.min(0, dy) * 0.3);
-    if (Math.hypot(dx, Math.min(0, dy)) > 80) {
+    pullY.set(Math.max(0, dy) * 0.3);
+    if (Math.hypot(dx, Math.max(0, dy)) > 80) {
       drag.current = null;
-      tear(d.vx || dx * 8, Math.min(d.vy, -300));
+      tear(d.vx || dx * 8, Math.max(d.vy, 300));
     }
   };
   const onUp = () => {
@@ -273,7 +273,7 @@ export function ReceiptPrinter({
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      tear(0, -900);
+      tear(0, 900);
     }
   };
 
@@ -305,8 +305,9 @@ export function ReceiptPrinter({
         : "Press print";
 
   const stageH = embedded ? 630 : H;
-  const slotY = embedded ? 405 : SLOT_Y;
-  const printerTop = slotY - 50;
+  const printerTop = embedded ? 26 : 40;
+  const printerHeight = 196;
+  const slotY = printerTop + 166;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -368,6 +369,21 @@ export function ReceiptPrinter({
         )}
 
         <div className="relative" style={{ width: u(W), height: u(stageH) }}>
+          {/* hint above printer */}
+          <motion.p
+            key={hint}
+            aria-live="polite"
+            initial={{ opacity: 0, y: -4, filter: "blur(4px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            className={cn(
+              "absolute inset-x-0 text-center font-medium",
+              transparent ? "text-white/90" : "text-[#5c574e]",
+            )}
+            style={{ top: u(0), fontSize: embedded ? u(13) : u(13) }}
+          >
+            {hint}
+          </motion.p>
+
           {transparent && (
             <button
               type="button"
@@ -382,7 +398,7 @@ export function ReceiptPrinter({
               }}
               aria-label={soundOff ? "Turn sound on" : "Turn sound off"}
               aria-pressed={soundOff}
-              style={{ right: u(12), top: u(printerTop - 52) }}
+              style={{ right: u(12), top: u(printerTop - 10) }}
               className="absolute z-40 grid size-11 cursor-pointer place-items-center rounded-full bg-white/95 text-[#2b2a27] shadow-sm ring-1 ring-black/10 backdrop-blur transition-[transform,background-color] duration-200 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4231a]"
             >
               {soundOff ? (
@@ -392,14 +408,14 @@ export function ReceiptPrinter({
               )}
             </button>
           )}
-          {/* the strip, rising out of the slot; clipped at the slot so it comes from inside, free to run off the top */}
+          {/* the strip, emerging downward out of the bottom slot of the printer */}
           <div
             className="pointer-events-none absolute z-10 overflow-hidden"
             style={{
               left: u(PAPER_X - 40),
               width: u(PAPER_W + 80),
-              top: u(-3000),
-              height: u(slotY + 3000),
+              top: u(slotY),
+              height: u(stageH - slotY + 3000),
             }}
           >
             {strip.length > 0 && (
@@ -412,14 +428,14 @@ export function ReceiptPrinter({
                 onPointerUp={onUp}
                 onPointerCancel={onUp}
                 onKeyDown={onKey}
-                className="pointer-events-auto absolute bottom-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#d4231a]/60 active:cursor-grabbing"
+                className="pointer-events-auto absolute top-0 cursor-grab touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#d4231a]/60 active:cursor-grabbing"
                 style={{
                   left: u(40),
                   width: u(PAPER_W),
                   x: pullX,
                   y: pullY,
                   rotate: pullR,
-                  transformOrigin: "50% 100%",
+                  transformOrigin: "50% 0%",
                 }}
               >
                 <Strip strip={strip} paper={paper} />
@@ -434,10 +450,10 @@ export function ReceiptPrinter({
               style={{
                 left: u(PAPER_X),
                 width: u(PAPER_W),
-                bottom: u(stageH - slotY),
-                transformOrigin: "50% 100%",
-                WebkitMask: ZIGZAG_BOTTOM,
-                mask: ZIGZAG_BOTTOM,
+                top: u(slotY),
+                transformOrigin: "50% 0%",
+                WebkitMask: ZIGZAG_TOP,
+                mask: ZIGZAG_TOP,
               }}
               initial={{
                 x: flying.x,
@@ -447,7 +463,7 @@ export function ReceiptPrinter({
               }}
               animate={{
                 x: flying.x + flying.vx * 0.55,
-                y: flying.y + flying.vy * 0.55 - 120,
+                y: flying.y + flying.vy * 0.55 + 120,
                 rotate:
                   flying.x * 0.04 +
                   flying.vx * 0.03 +
@@ -465,10 +481,10 @@ export function ReceiptPrinter({
             </motion.div>
           )}
 
-          {/* ---- the printer, from above ---- */}
+          {/* ---- the printer at the top, paper slot facing down ---- */}
           <div
             className="absolute"
-            style={{ left: u(20), top: u(printerTop), width: u(400), height: u(240) }}
+            style={{ left: u(20), top: u(printerTop), width: u(400), height: u(printerHeight) }}
           >
             {/* body */}
             <div
@@ -486,14 +502,14 @@ export function ReceiptPrinter({
               style={{
                 left: u(24),
                 right: u(24),
-                top: u(92),
+                top: u(114),
                 height: u(2),
                 borderRadius: u(2),
                 background: "rgb(120 110 95 / 0.25)",
                 boxShadow: `0 ${u(1)} 0 rgb(255 255 255 / 0.8)`,
               }}
             />
-            {/* paper slot */}
+            {/* paper slot near bottom of printer body */}
             <div
               className="absolute"
               style={{
@@ -513,17 +529,17 @@ export function ReceiptPrinter({
                 style={{
                   left: u(PAPER_X - 20),
                   width: u(PAPER_W),
-                  top: u(slotY - printerTop - 9),
+                  top: u(slotY - printerTop),
                   height: u(9),
-                  WebkitMask: ZIGZAG_TOP,
-                  mask: ZIGZAG_TOP,
+                  WebkitMask: ZIGZAG_BOTTOM,
+                  mask: ZIGZAG_BOTTOM,
                 }}
               />
             )}
             {/* status light */}
             <div
               className="absolute flex items-center"
-              style={{ left: u(250), top: u(132), gap: u(8) }}
+              style={{ left: u(250), top: u(56), gap: u(8) }}
             >
               <motion.span
                 className="block rounded-full"
@@ -559,7 +575,7 @@ export function ReceiptPrinter({
               className="absolute grid cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#d4231a]"
               style={{
                 left: u(300),
-                top: u(104),
+                top: u(26),
                 width: u(72),
                 height: u(72),
                 background:
@@ -595,7 +611,7 @@ export function ReceiptPrinter({
               className="absolute bg-clip-text font-bold tracking-[-0.02em] text-transparent"
               style={{
                 left: u(34),
-                top: u(182),
+                top: u(46),
                 fontSize: u(18),
                 backgroundImage:
                   "linear-gradient(180deg, #6b6b70 0%, #1c1c1f 42%, #000 50%, #0b0b0d 78%, #2a2a2e 100%)",
@@ -612,30 +628,15 @@ export function ReceiptPrinter({
             style={{
               left: u(PAPER_X - 22),
               width: u(PAPER_W + 44),
-              top: u(slotY - 12),
+              top: u(slotY + 4),
               height: u(7),
               background:
-                "linear-gradient(180deg, #f4f5f7, #a9adb5 60%, #7c8089)",
-              WebkitMask: ZIGZAG_TOP_SMALL,
-              mask: ZIGZAG_TOP_SMALL,
+                "linear-gradient(180deg, #7c8089, #a9adb5 40%, #f4f5f7)",
+              WebkitMask: ZIGZAG_BOTTOM_SMALL,
+              mask: ZIGZAG_BOTTOM_SMALL,
               filter: `drop-shadow(0 ${u(1)} ${u(1)} rgb(0 0 0 / 0.35))`,
             }}
           />
-
-          {/* hint */}
-          <motion.p
-            key={hint}
-            aria-live="polite"
-            initial={{ opacity: 0, y: 4, filter: "blur(4px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            className={cn(
-              "absolute inset-x-0 text-center font-medium",
-              transparent ? "text-white/90" : "text-[#5c574e]",
-            )}
-            style={{ top: u(printerTop + 252), fontSize: embedded ? u(14) : u(13) }}
-          >
-            {hint}
-          </motion.p>
         </div>
       </div>
     </MotionConfig>
@@ -652,6 +653,8 @@ const ZIGZAG_TOP_SMALL =
   "conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--u) * 6) 100%";
 const ZIGZAG_BOTTOM =
   "conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--u) * 12) 100%";
+const ZIGZAG_BOTTOM_SMALL =
+  "conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--u) * 6) 100%";
 
 function Row({ l, r, strong }: { l: string; r: string; strong?: boolean }) {
   return (
@@ -721,13 +724,15 @@ function Segment({
     ro.observe(el);
     return () => ro.disconnect();
   }, [full]);
-  // only the printed part exists yet; as it grows, everything above it rises out of the slot
+  // Only the printed part exists yet; as it grows downward out of the top slot,
+  // the bottom of the paper emerges first and slides smoothly down.
   const height = useTransform(() => receipt.frac.get() * full.get());
+  const y = useTransform(() => (receipt.frac.get() - 1) * full.get());
   return (
     <motion.div className="relative overflow-hidden" style={{ height }}>
-      <div ref={inner}>
+      <motion.div ref={inner} style={{ y }}>
         <Paper receipt={receipt} first={first} {...paper} />
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
