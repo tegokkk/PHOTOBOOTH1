@@ -305,6 +305,22 @@ const MOCK_FRAMES = [
       { x: 0.1217, y: 0.7285, width: 0.3167, height: 0.2227 },
       { x: 0.5513, y: 0.7285, width: 0.3167, height: 0.2227 }
     ]
+  },
+  {
+    name: 'Chrome Subway',
+    category: 'Aesthetic',
+    imageUrl: '/frames/Chrome Subway.png',
+    previewImageUrl: '/frames/Chrome Subway-preview.webp',
+    masterImageUrl: '/frames/Chrome Subway.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0704, y: 0.1445, width: 0.3666, height: 0.1738 },
+      { x: 0.5645, y: 0.1396, width: 0.3651, height: 0.1748 },
+      { x: 0.0704, y: 0.4150, width: 0.3666, height: 0.1738 },
+      { x: 0.5645, y: 0.4111, width: 0.3651, height: 0.1738 },
+      { x: 0.0704, y: 0.6855, width: 0.3666, height: 0.1748 },
+      { x: 0.5645, y: 0.6816, width: 0.3651, height: 0.1738 }
+    ]
   }
 ];
 
