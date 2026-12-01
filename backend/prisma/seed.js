@@ -217,9 +217,9 @@ const MOCK_FRAMES = [
     masterImageUrl: '/frames/Pointer Newspaper.png',
     cssPlaceholder: 'bg-transparent',
     slots: [
-      { x: 0.0572, y: 0.3602, width: 0.8869, height: 0.2717 },
-      { x: 0.6672, y: 0.7098, width: 0.2769, height: 0.1145 },
-      { x: 0.0586, y: 0.7802, width: 0.3323, height: 0.1829 }
+      { x: 0.0566, y: 0.3685, width: 0.8887, height: 0.2552 },
+      { x: 0.6660, y: 0.6992, width: 0.2793, height: 0.1068 },
+      { x: 0.0586, y: 0.7656, width: 0.3340, height: 0.1706 }
     ]
   },
   {
