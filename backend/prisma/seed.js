@@ -397,6 +397,70 @@ const MOCK_FRAMES = [
       { x: 0.0547, y: 0.5807, width: 0.3965, height: 0.2305 },
       { x: 0.5488, y: 0.5807, width: 0.3945, height: 0.2305 }
     ]
+  },
+  {
+    name: 'Snap On Top',
+    category: 'Creative',
+    imageUrl: '/frames/Snap On Top.png',
+    previewImageUrl: '/frames/Snap On Top-preview.webp',
+    masterImageUrl: '/frames/Snap On Top.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0508, y: 0.1862, width: 0.4063, height: 0.207 },
+      { x: 0.543, y: 0.1901, width: 0.4043, height: 0.2031 },
+      { x: 0.0527, y: 0.4557, width: 0.4043, height: 0.2031 },
+      { x: 0.543, y: 0.4557, width: 0.4063, height: 0.2031 },
+      { x: 0.0527, y: 0.7292, width: 0.4043, height: 0.1979 },
+      { x: 0.543, y: 0.7292, width: 0.4063, height: 0.1979 }
+    ]
+  },
+  {
+    name: 'Pointer Folder',
+    category: 'Creative',
+    imageUrl: '/frames/Pointer Folder.png',
+    previewImageUrl: '/frames/Pointer Folder-preview.webp',
+    masterImageUrl: '/frames/Pointer Folder.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0313, y: 0.2292, width: 0.4375, height: 0.1823 },
+      { x: 0.5313, y: 0.2292, width: 0.4375, height: 0.1823 },
+      { x: 0.0313, y: 0.4961, width: 0.4375, height: 0.181 },
+      { x: 0.5313, y: 0.4961, width: 0.4375, height: 0.181 },
+      { x: 0.0313, y: 0.7617, width: 0.4375, height: 0.1823 },
+      { x: 0.5313, y: 0.7617, width: 0.4375, height: 0.1823 }
+    ]
+  },
+  {
+    name: 'Spiderman',
+    category: 'Party',
+    imageUrl: '/frames/Spiderman.png',
+    previewImageUrl: '/frames/Spiderman-preview.webp',
+    masterImageUrl: '/frames/Spiderman.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0684, y: 0.1224, width: 0.3828, height: 0.1745 },
+      { x: 0.5547, y: 0.1224, width: 0.3809, height: 0.1745 },
+      { x: 0.0684, y: 0.3815, width: 0.3828, height: 0.1732 },
+      { x: 0.5547, y: 0.3815, width: 0.3828, height: 0.1732 },
+      { x: 0.0684, y: 0.638, width: 0.3828, height: 0.1745 },
+      { x: 0.5547, y: 0.638, width: 0.3809, height: 0.1745 }
+    ]
+  },
+  {
+    name: 'Pointer Colorful',
+    category: 'Cute',
+    imageUrl: '/frames/Pointer Colorful.png',
+    previewImageUrl: '/frames/Pointer Colorful-preview.webp',
+    masterImageUrl: '/frames/Pointer Colorful.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0547, y: 0.1992, width: 0.3867, height: 0.1979 },
+      { x: 0.5605, y: 0.2057, width: 0.3789, height: 0.194 },
+      { x: 0.0508, y: 0.4648, width: 0.3926, height: 0.2057 },
+      { x: 0.5547, y: 0.4635, width: 0.3848, height: 0.1979 },
+      { x: 0.0547, y: 0.7448, width: 0.3809, height: 0.1927 },
+      { x: 0.5605, y: 0.7422, width: 0.3809, height: 0.1927 }
+    ]
   }
 ];
 
