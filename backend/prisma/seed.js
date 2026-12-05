@@ -461,6 +461,42 @@ const MOCK_FRAMES = [
       { x: 0.0547, y: 0.7448, width: 0.3809, height: 0.1927 },
       { x: 0.5605, y: 0.7422, width: 0.3809, height: 0.1927 }
     ]
+  },
+  {
+    name: 'Retro Teal Checker',
+    category: 'Vintage',
+    imageUrl: '/frames/Retro Teal Checker.png',
+    previewImageUrl: '/frames/Retro Teal Checker-preview.webp',
+    masterImageUrl: '/frames/Retro Teal Checker.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0684, y: 0.0313, width: 0.375, height: 0.2148 },
+      { x: 0.5566, y: 0.0313, width: 0.375, height: 0.2148 },
+      { x: 0.0684, y: 0.2721, width: 0.375, height: 0.2135 },
+      { x: 0.5566, y: 0.2721, width: 0.375, height: 0.2135 },
+      { x: 0.0684, y: 0.5117, width: 0.375, height: 0.2148 },
+      { x: 0.5566, y: 0.5117, width: 0.375, height: 0.2148 },
+      { x: 0.0684, y: 0.7513, width: 0.375, height: 0.2148 },
+      { x: 0.5566, y: 0.7513, width: 0.375, height: 0.2148 }
+    ]
+  },
+  {
+    name: 'Movie Ticket Pointer',
+    category: 'Vintage',
+    imageUrl: '/frames/Movie Ticket Pointer.png',
+    previewImageUrl: '/frames/Movie Ticket Pointer-preview.webp',
+    masterImageUrl: '/frames/Movie Ticket Pointer.png',
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0508, y: 0.1745, width: 0.3984, height: 0.168 },
+      { x: 0.5508, y: 0.1745, width: 0.3984, height: 0.168 },
+      { x: 0.0508, y: 0.3477, width: 0.3984, height: 0.168 },
+      { x: 0.5508, y: 0.3477, width: 0.3984, height: 0.168 },
+      { x: 0.0508, y: 0.5221, width: 0.3984, height: 0.168 },
+      { x: 0.5508, y: 0.5221, width: 0.3984, height: 0.168 },
+      { x: 0.0508, y: 0.6953, width: 0.3984, height: 0.168 },
+      { x: 0.5508, y: 0.6953, width: 0.3984, height: 0.168 }
+    ]
   }
 ];
 
