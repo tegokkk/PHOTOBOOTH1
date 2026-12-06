@@ -74,11 +74,12 @@ Sistem ini dijalankan sebagai **1 proyek terpadu di Vercel** (`Root Directory: f
 - **Konfirmasi Sebelum Hasil**: Tombol **Foto sudah sesuai, lanjut** membuka hasil foto dan animasi printer. Retake dari halaman hasil kembali ke pemilihan kolom, bukan menghapus seluruh sesi.
 - **Halaman Hasil Dua Kolom**:
   - **Panel kiri**: Slider kecerahan, kontras, saturasi, dan reset digabung dengan tombol Cetak Foto, Bagikan / Unduh QR, Retake, dan Akhiri Sesi. Kartu dan tombol dibuat ringkas agar tidak mendominasi printer.
-  - **Area kanan**: Printer dan foto menjadi fokus utama, dengan animasi kertas keluar, interaksi tarik/sobek, serta kontrol suara.
+  - **Area kanan**: Printer di posisi atas (*top-down*) dan foto menjadi fokus utama, dengan animasi kertas keluar dari atas ke bawah, interaksi tarik ke bawah/samping untuk menyobek, serta kontrol suara.
   - Pada ponsel, printer tampil lebih dahulu, diikuti panel kontrol. Ukuran menyesuaikan layar tanpa mengubah rasio bingkai atau koordinat slot.
   - **Riwayat layout**: Versi sebelumnya memakai tiga panel terpisah: Edit Foto di kiri, Hasil Foto di tengah, dan Pilih Aksi di kanan. Fungsi ketiganya tetap tersedia pada susunan terbaru.
 
 ### 2. Output & Distribusi Foto
+- **Compositing 1:1 Native HD**: Seluruh frame HD (`>= 1800px`, hingga `4800 × 7200`) digambar 1:1 sesuai resolusi master PNG tanpa resampling blur, dan unduhan lokal PNG/JPG memakai `canvas.toBlob()` (PNG lossless 100%, JPG kualitas `0.98`).
 - **Ukuran Cetak Tetap 4R**: Semua bingkai ditempatkan secara proporsional pada lembar portrait 4 × 6 inci (101,6 × 152,4 mm), menggunakan raster 1200 × 1800 piksel untuk 300 DPI. Bingkai tetap utuh; perbedaan rasio diisi latar putih. Pilihan ukuran mini/kompak/penuh pada versi lama telah digantikan oleh ukuran tetap 4R.
 - **Salinan & Strip Kembar**: Mendukung 1–3 lembar dan pilihan dua strip dalam satu lembar 4R untuk bingkai strip. Pratinjau, browser print, dan Print Bridge memakai raster yang sama.
 - **Cetak Instan**: Terintegrasi dengan sistem dialog cetak browser lokal serta opsi endpoint **Print Bridge** untuk otomatisasi cetak fisik tanpa dialog print.
@@ -180,7 +181,7 @@ PHOTOBOOTH/
 │   ├── prisma/
 │   │   └── schema.prisma         # Skema Prisma PostgreSQL untuk Vercel Serverless
 │   ├── public/
-│   │   ├── frames/               # Aset frame lokal (9 master PNG + preview WebP)
+│   │   ├── frames/               # Aset frame lokal (23 master PNG HD + preview WebP)
 │   │   └── images/               # Logo Manajemen Informatika dan D3 MI Polinela
 │   ├── src/
 │   │   ├── app/                  # Next.js App Router (/share/[token], /[token], page.tsx, layout.tsx)
@@ -218,21 +219,36 @@ PHOTOBOOTH/
 
 ## Katalog & Kategori Frame
 
-### Aset Lokal Saat Ini
+### Aset Lokal Saat Ini (24 Frame Aktif)
 
-Snapshot pembaruan ini menyertakan 9 master PNG berikut beserta preview WebP di `frontend/public/frames/`:
+Saat ini sistem menyediakan **24 frame aktif** di Supabase (`Tanpa Frame` + **23 master PNG** beserta preview WebP di `frontend/public/frames/`):
 
-| Nama Frame | Jumlah Slot Foto |
-| :--- | :---: |
-| `Newspaper Collage` | 6 |
-| `Cinema Premiere` | 6 |
-| `Innovation 4 Force Split` | 1 |
-| `Innovation 4 Force World` | 1 |
-| `Jejak Kebersamaan` | 4 |
-| `OMG Checkerboard` | 6 |
-| `Pointer Newspaper` | 3 |
-| `Pointer Striped` | 6 |
-| `Purple Vintage Friends` | 6 |
+| Nama Frame | Kategori | Slot Foto | Resolusi Master |
+| :--- | :--- | :---: | :---: |
+| `Tanpa Frame` | `Basic` | 1 | Polos |
+| `Newspaper Collage` | `Aesthetic` | 6 | `4167 × 6250` (4R) |
+| `Purple Vintage Friends` | `Vintage` | 6 | `4167 × 6250` (4R) |
+| `Chrome Subway` | `Aesthetic` | 6 | `4167 × 6250` (4R) |
+| `Dongker` | `Aesthetic` | 6 | `4167 × 6250` (4R) |
+| `Panasea Rumahsakit` | `Creative` | 6 | `4167 × 6250` (4R) |
+| `Retro Teal Checker` | `Vintage` | 8 | `4800 × 7200` (4R) |
+| `Movie Ticket Pointer` | `Vintage` | 8 | `4800 × 7200` (4R) |
+| `Spiderman` | `Party` | 6 | `4112 × 6168` (4R) |
+| `Snap On Top` | `Creative` | 6 | `4096 × 6144` (4R) |
+| `Pointer Colorful` | `Cute` | 6 | `4096 × 6144` (4R) |
+| `Sore Vintage` | `Vintage` | 4 | `4096 × 6144` (4R) |
+| `Arcade Machine` | `Party` | 6 | `4096 × 6144` (4R) |
+| `Pointer Folder` | `Creative` | 6 | `2944 × 4416` (4R) |
+| `Pointer Newspaper` | `Creative` | 3 | `2169 × 3254` (4R) |
+| `Cinema Premiere` | `Vintage` | 6 | `2046 × 3072` (4R) |
+| `Jejak Kebersamaan` | `Vintage` | 4 | `2046 × 3072` (4R) |
+| `OMG Checkerboard` | `Cute` | 6 | `2046 × 3072` (4R) |
+| `Pointer Striped` | `Creative` | 6 | `2046 × 3072` (4R) |
+| `Kirby Sparkle` | `Cute` | 3 | `1024 × 1536` (4R) |
+| `Pointer Red Collage` | `Creative` | 7 | `1024 × 1536` (4R) |
+| `Pointer Green Nusantara` | `Creative` | 6 | `1024 × 1536` (4R) |
+| `Innovation 4 Force Split` | `Event` | 1 | `1728 × 3072` (9:16) |
+| `Innovation 4 Force World` | `Event` | 1 | `1728 × 3072` (9:16) |
 
 Daftar yang muncul pada aplikasi mengikuti frame aktif dari API/database, bukan semata-mata isi folder lokal. Sebelum mengaktifkan frame, pastikan URL master dan preview tersedia. Beberapa aset katalog lama sudah tidak disertakan dalam snapshot lokal; definisi pada seed/database tidak otomatis dihapus oleh perubahan folder ini.
 
@@ -389,7 +405,7 @@ Seluruh frontend Next.js 16 dan backend Express API (`/api/*`) berjalan dalam **
    - `https://photobooth1-swart.vercel.app/` ➔ halaman utama kiosk
    - `https://photobooth1-swart.vercel.app/api/health` ➔ `{"status": "ok"}`
    - `https://photobooth1-swart.vercel.app/api/ready` ➔ `{"status": "ready"}`
-   - `https://photobooth1-swart.vercel.app/api/frames` ➔ 10 katalog frame aktif
+   - `https://photobooth1-swart.vercel.app/api/frames` ➔ 24 katalog frame aktif
 
 ---
 
@@ -444,6 +460,13 @@ Untuk browser print, pilih kertas **4 × 6 inci / 4R**, **skala 100%**, **margin
 ---
 
 ## Pembaruan Terbaru
+
+### 1–5 Desember 2026
+
+- **Ekspansi Katalog Menjadi 24 Frame Aktif**: Menambahkan 14 frame baru beresolusi HD 4R (`Panasea Rumahsakit`, `Dongker`, `Chrome Subway`, `Kirby Sparkle`, `Pointer Red Collage` 7 slot, `Pointer Green Nusantara`, `Sore Vintage`, `Arcade Machine`, `Snap On Top`, `Pointer Folder`, `Spiderman`, `Pointer Colorful`, serta hasil redesain FigCraft `Retro Teal Checker` dan `Movie Ticket Pointer` beresolusi `4800 × 7200` dengan 8 slot foto).
+- **Standarisasi 4R `Pointer Newspaper`**: Memperpanjang margin tekstur kertas atas/bawah ke `2169 × 3254` (rasio 4R `2:3` presisi) tanpa memotong teks dan memperbarui koordinat slot di Supabase.
+- **Compositor 1:1 Native HD & Lossless Download**: Menghapus resampling pecahan pada frame HD di `compositor.ts` dan beralih ke `canvas.toBlob()` agar hasil unduhan lokal PNG/JPG tetap tajam sesuai resolusi master aslinya.
+- **Orientasi Printer Top-Down**: Memindahkan mesin `ReceiptPrinter` ke bagian atas sehingga animasi kertas foto keluar mulus dari atas ke bawah dengan interaksi sobek ke bawah/samping.
 
 ### 30 November 2026
 
