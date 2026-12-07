@@ -37,14 +37,17 @@
 3. [Fitur Utama](#fitur-utama)
 4. [Arsitektur & Alur Sistem](#arsitektur--alur-sistem)
 5. [Struktur Repositori](#struktur-repositori)
-6. [Katalog Frame (24 Aktif)](#katalog-frame-24-aktif)
-7. [Instalasi & Menjalankan Lokal](#instalasi--menjalankan-lokal)
-8. [Variabel Lingkungan](#variabel-lingkungan)
-9. [Panduan Deployment (Vercel + Supabase)](#panduan-deployment-vercel--supabase)
-10. [Print Bridge & Cetak 4R](#print-bridge--cetak-4r)
-11. [Keamanan & Privasi](#keamanan--privasi)
-12. [Daftar Perintah](#daftar-perintah)
-13. [Riwayat Pembaruan](#riwayat-pembaruan)
+6. [Skema Database & Referensi API](#skema-database--referensi-api)
+7. [Katalog Frame (24 Aktif)](#katalog-frame-24-aktif)
+8. [Panduan Menambah Frame Baru](#panduan-menambah-frame-baru)
+9. [Instalasi & Menjalankan Lokal](#instalasi--menjalankan-lokal)
+10. [Variabel Lingkungan](#variabel-lingkungan)
+11. [Panduan Deployment (Vercel + Supabase)](#panduan-deployment-vercel--supabase)
+12. [Print Bridge & Cetak 4R](#print-bridge--cetak-4r)
+13. [Keamanan & Privasi](#keamanan--privasi)
+14. [Daftar Perintah](#daftar-perintah)
+15. [Troubleshooting Operasional](#troubleshooting-operasional)
+16. [Riwayat Pembaruan](#riwayat-pembaruan)
 
 ---
 
@@ -181,16 +184,32 @@ flowchart LR
 
 ```text
 PHOTOBOOTH/
-├── frontend/                           # Root Directory utama untuk deploy 1 project di Vercel
+├── backend/                            # Backend standalone, skrip seed, migrasi, & utilitas pemrosesan frame
 │   ├── prisma/
-│   │   └── schema.prisma               # Skema Prisma PostgreSQL (Frame, FrameSlot, Photo, ShareLink, PrintJob)
+│   │   ├── schema.prisma               # Definisi model database (Frame, FrameSlot, Photo, ShareLink, PrintJob)
+│   │   └── seed.js                     # Seeding katalog 24 frame, kategori, dan koordinat slot
+│   ├── src/
+│   │   ├── controllers/                # Handler endpoint (frame, photo, media, share, admin, print)
+│   │   ├── lib/
+│   │   │   ├── prisma.js               # Inisialisasi client Prisma dengan koneksi PgBouncer pooler
+│   │   │   └── r2.js                   # S3-compatible client (Backblaze B2 / Cloudflare R2)
+│   │   ├── routes/                     # Routing REST API Express
+│   │   ├── services/                   # Logika bisnis (upload foto, validasi magic bytes, privasi media)
+│   │   └── app.js                      # Inisialisasi Express app, middleware, rate-limit, dan CORS
+│   ├── MIGRATION_GUIDE.md              # Panduan migrasi database & storage
+│   ├── package.json
+│   └── vercel.json                     # Konfigurasi deploy serverless backend standalone (legacy)
+│
+├── frontend/                           # Root Directory utama untuk deploy terpadu 1 project di Vercel
+│   ├── prisma/
+│   │   └── schema.prisma               # Skema Prisma PostgreSQL (binaryTargets rhel-openssl-3.0.x)
 │   ├── public/
 │   │   ├── frames/                     # 23 master PNG HD + preview WebP
 │   │   └── images/                     # Aset logo lokal
 │   ├── src/
 │   │   ├── app/                        # Next.js App Router (page.tsx, layout.tsx, /share/[token], /[token])
 │   │   ├── pages/api/[[...slug]].ts    # Catch-all API route yang menjalankan Express 5 app
-│   │   ├── server/                     # Runtime backend Express (app.js, controllers, routes, services, lib)
+│   │   ├── server/                     # Runtime backend Express terpadu (app.js, controllers, routes, services, lib)
 │   │   ├── components/
 │   │   │   ├── booth/                  # LandingScreen, BoothHeader (+ timer 6 menit), FrameSelection, Camera, Review, Preview
 │   │   │   ├── editor/                 # Panel filter EditPanel
@@ -204,14 +223,84 @@ PHOTOBOOTH/
 │   │   └── types/                      # Definisi tipe TypeScript
 │   ├── next.config.ts
 │   ├── package.json
+│   ├── tsconfig.json
 │   └── vercel.json                     # Konfigurasi durasi fungsi serverless Vercel
-├── backend/                            # Skrip seed, migrasi historis, dan utilitas pemrosesan frame
-│   └── prisma/seed.js                  # Seeding katalog frame dan koordinat slot
-├── docs/                               # Dokumentasi teknis & screenshot antarmuka
-├── expo-poster/                        # Poster promosi & materi event
+│
+├── docs/                               # Dokumentasi teknis (PRINT_BRIDGE.md) & screenshot antarmuka
+├── expo-poster/                        # Poster promosi, X-banner, & materi Coming Soon
 ├── FRAME/                              # Arsip file master & sumber desain (.figcraft / PNG)
+├── proposal_ti_expo_2026/              # Berkas proposal & dokumentasi event TI Expo 2026
+├── scripts/                            # Utilitas backup, validasi rilis, & generator proposal
+├── ARCHITECTURE.md                     # Catatan arsitektur & panduan teknis mendalam
+├── PHOTOBOOTH_USAHA_PLAN.md            # Rencana operasional & komersialisasi
 └── README.md
 ```
+
+---
+
+## Skema Database & Referensi API
+
+### Ringkasan Tabel Database (Supabase PostgreSQL)
+
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left" width="22%">Tabel / Model</th>
+      <th align="left" width="28%">Relasi Utama</th>
+      <th align="left" width="50%">Fungsi</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>frames</code> (<code>Frame</code>)</td>
+      <td>1 &rarr; N <code>frame_slots</code>, <code>photos</code></td>
+      <td>Menyimpan metadata katalog frame (nama, kategori, URL master &amp; preview, dimensi, status aktif).</td>
+    </tr>
+    <tr>
+      <td><code>frame_slots</code> (<code>FrameSlot</code>)</td>
+      <td>N &rarr; 1 <code>frames</code></td>
+      <td>Menyimpan koordinat normalisasi (<code>0–1</code>) setiap lubang foto (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>rotation</code>, <code>zIndex</code>).</td>
+    </tr>
+    <tr>
+      <td><code>photos</code> (<code>Photo</code>)</td>
+      <td>N &rarr; 1 <code>frames</code>, 1 &rarr; N <code>share_links</code></td>
+      <td>Menyimpan arsip foto hasil compositing, <code>guestAccessTokenHash</code>, <code>idempotencyKey</code>, dan hitungan unduh/share.</td>
+    </tr>
+    <tr>
+      <td><code>share_links</code> (<code>ShareLink</code>)</td>
+      <td>N &rarr; 1 <code>photos</code></td>
+      <td>Menyimpan token unik tautan QR publik (<code>/share/[token]</code>) beserta masa berlaku dan jumlah akses.</td>
+    </tr>
+    <tr>
+      <td><code>print_jobs</code> (<code>PrintJob</code>)</td>
+      <td>Referensi <code>photo_id</code></td>
+      <td>Mencatat status antrean cetak (<code>queued</code>, <code>printing</code>, <code>completed</code>, <code>failed</code>) dan jumlah salinan.</td>
+    </tr>
+  </tbody>
+</table>
+
+### Referensi REST API Endpoints
+
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left" width="14%">Method</th>
+      <th align="left" width="34%">Endpoint</th>
+      <th align="left" width="52%">Deskripsi</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET</code></td><td><code>/api/health</code></td><td>Health check server (liveness), selalu mengembalikan <code>200 OK</code>.</td></tr>
+    <tr><td><code>GET</code></td><td><code>/api/ready</code></td><td>Readiness check koneksi Prisma ke database Supabase (<code>SELECT 1</code>).</td></tr>
+    <tr><td><code>GET</code></td><td><code>/api/frames</code></td><td>Mengambil seluruh katalog frame aktif beserta daftar <code>slots</code> terurut.</td></tr>
+    <tr><td><code>GET</code></td><td><code>/api/frames/:id</code></td><td>Mengambil detail 1 frame aktif berdasarkan UUID.</td></tr>
+    <tr><td><code>POST</code></td><td><code>/api/photos</code></td><td>Mengunggah hasil foto komposit ke S3 Storage (mendukung <code>Idempotency-Key</code>).</td></tr>
+    <tr><td><code>POST</code></td><td><code>/api/share</code></td><td>Membuat token tautan berbagi QR untuk foto yang sudah tersimpan.</td></tr>
+    <tr><td><code>GET</code></td><td><code>/api/share/:token</code></td><td>Mengambil metadata foto untuk halaman unduh QR (<code>/share/[token]</code>).</td></tr>
+    <tr><td><code>GET</code></td><td><code>/api/media/:filename</code></td><td>Streaming aman file foto privat dari S3 Storage dengan validasi token akses.</td></tr>
+    <tr><td><code>POST</code></td><td><code>/api/print</code></td><td>Mencatat &amp; memperbarui status antrean cetak 4R.</td></tr>
+  </tbody>
+</table>
 
 ---
 
@@ -255,6 +344,23 @@ Seluruh frame aktif tersimpan di Supabase dengan aset master PNG + preview WebP 
     <tr><td><code>Innovation 4 Force World</code></td><td>Event</td><td align="center">1</td><td><code>1728 × 3072</code> (9:16)</td></tr>
   </tbody>
 </table>
+
+---
+
+## Panduan Menambah Frame Baru
+
+Untuk menambahkan bingkai custom baru agar tampil tajam di unduhan HD dan presisi saat cetak 4R:
+
+1. **Siapkan File Master PNG**:
+   - Format **PNG RGBA** dengan seluruh area lubang foto **transparan penuh (`alpha = 0`)**.
+   - Gunakan rasio **4R portrait (`2:3`)** dengan resolusi minimal `2048 × 3072` (direkomendasikan `4096 × 6144` atau `4800 × 7200`).
+2. **Simpan Aset & Buat Preview WebP**:
+   - Letakkan file master di `frontend/public/frames/<Nama Frame>.png`.
+   - Buat versi thumbnail ringan `frontend/public/frames/<Nama Frame>-preview.webp` (lebar `800px`, kualitas `85`) agar katalog frame cepat dimuat.
+3. **Daftarkan ke Supabase & `seed.js`**:
+   - Masukkan data frame beserta koordinat normalisasi slot (`0–1` untuk `x`, `y`, `width`, `height`, ditambah *micro-bleed* ~3–4 px agar tidak ada celah tepi) ke tabel `frames` & `frame_slots` di Supabase serta ke `backend/prisma/seed.js`.
+4. **Push ke GitHub**:
+   - Commit dan push aset baru ke branch `main`; Vercel akan otomatis men-deploy file gambar baru tersebut.
 
 ---
 
@@ -428,6 +534,37 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
     <tr><td><code>frontend/</code></td><td><code>node --test src/store/useAppStore.test.mjs src/lib/print4R.test.mjs</code></td><td>Menjalankan automated test alur sesi/retake &amp; geometri cetak 4R</td></tr>
     <tr><td><code>backend/</code></td><td><code>node prisma/seed.js</code></td><td>Mengisi ulang katalog frame &amp; slot ke database</td></tr>
     <tr><td><code>backend/</code></td><td><code>npm run photos:cleanup</code></td><td>Menghapus foto tamu yang melewati masa retensi</td></tr>
+  </tbody>
+</table>
+
+---
+
+## Troubleshooting Operasional
+
+<table width="100%">
+  <thead>
+    <tr>
+      <th align="left" width="34%">Kendala</th>
+      <th align="left" width="66%">Solusi Cepat</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>prisma db push</code> gagal (<code>P1001: Can't reach database server</code>)</td>
+      <td>Direct Connection Supabase (<code>db.*.supabase.co</code>) bersifat IPv6-only. Gunakan <strong>Session Pooler URL (port <code>5432</code>)</strong> yang mendukung IPv4 saat menjalankan migrasi/push dari lokal.</td>
+    </tr>
+    <tr>
+      <td>Kamera tidak muncul / izin ditolak</td>
+      <td>Pastikan aplikasi diakses melalui <strong>HTTPS</strong> (atau <code>localhost</code> saat development), aktifkan izin kamera di browser, dan tutup aplikasi lain yang sedang memakai webcam.</td>
+    </tr>
+    <tr>
+      <td>Hasil cetak 4R terpotong atau ada margin putih</td>
+      <td>Pada dialog cetak browser, pilih ukuran kertas <strong>4 &times; 6 inci / 4R</strong>, atur skala ke <strong>100%</strong>, <strong>Margin: None (0)</strong>, dan matikan opsi <em>Headers and Footers</em>.</td>
+    </tr>
+    <tr>
+      <td>Frame baru tampil ikon gambar pecah (<code>404</code>)</td>
+      <td>Pastikan file <code>.png</code> dan <code>-preview.webp</code> di <code>frontend/public/frames/</code> sudah di-push ke <code>main</code> dan status deployment terbaru di Vercel Dashboard sudah <strong>Ready</strong>, lalu lakukan hard-refresh (<code>Ctrl + Shift + R</code>).</td>
+    </tr>
   </tbody>
 </table>
 
