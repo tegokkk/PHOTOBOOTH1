@@ -489,7 +489,7 @@ Untuk browser print, pilih kertas **4 × 6 inci / 4R**, **skala 100%**, **margin
 
 ![Landing POINTER PHOTOBOOTH](docs/screenshots/landing-2026-11-17.png)
 
-![Panel kontrol kiri dan printer kanan, menggunakan gambar contoh](docs/screenshots/hasil-foto-2026-11-17.jpg)
+![Halaman hasil foto terbaru dengan printer top-down di tengah, timer sesi 6 menit, panel Edit Foto di kiri, dan Cetak & Bagikan di kanan](docs/screenshots/hasil-foto-2026-12-07.jpg)
 
 Bagian instalasi, konfigurasi lingkungan, deployment, arsitektur, keamanan, dan referensi katalog lama tetap dipertahankan. Deskripsi yang berubah diberi konteks versi terbaru atau ditandai sebagai riwayat agar dokumentasi lama tidak hilang.
 
