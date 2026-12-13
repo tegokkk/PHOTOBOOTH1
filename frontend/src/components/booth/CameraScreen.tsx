@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useCamera } from "@/hooks/useCamera";
+import { useBoothCamera } from "@/hooks/useBoothCamera";
 import { useAppStore } from "@/store/useAppStore";
 import { useUIStore } from "@/store/useUIStore";
 import { getFramePreviewUrl, getFrameMetaFromFrame } from "@/lib/frameMeta";
@@ -11,15 +11,25 @@ import { BoothHeader } from "./BoothHeader";
 export function CameraScreen() {
   const {
     videoRef,
+    isDslrActive,
     hasPermission,
     requestPermission,
+    switchToBrowserFallback,
     capturePhoto,
     error,
+    fallbackNotice,
+    cameraName,
+    dslrMirrorPreview,
+    dslrLiveViewUrl,
+    dslrLiveViewSupported,
+    dslrLiveViewError,
+    onDslrLiveViewError,
+    onDslrLiveViewLoad,
     stopCamera,
     hasMultipleCameras,
     switchCamera,
     facingMode,
-  } = useCamera();
+  } = useBoothCamera();
   const {
     capturedPhotos,
     completePhotoCapture,
@@ -39,10 +49,13 @@ export function CameraScreen() {
 
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
+  const [isWaitingDslrCapture, setIsWaitingDslrCapture] = useState(false);
   const [flashVisible, setFlashVisible] = useState(false);
   const countdownRef = useRef<NodeJS.Timeout | null>(null);
   const captureFinishRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const captureBusyRef = useRef(false);
+  const hasInitializedCameraRef = useRef(false);
+  const lastFallbackToastRef = useRef<string | null>(null);
   const isRetaking = retakeQueue.length > 0;
 
   const currentFrame = frames.find((f) => f.id === selectedFrameId) || null;
@@ -50,50 +63,77 @@ export function CameraScreen() {
   const frameMeta = getFrameMetaFromFrame(currentFrame);
   const photoCount = frameMeta?.photoCount ?? 1;
 
-  // Init photo session on mount
+  // Init photo session and camera on mount
   useEffect(() => {
     if (currentPhotoIndex === 0 && capturedPhotos.length === 0) {
       setPhotoSession(photoCount);
     }
-    if (hasPermission === null) {
-      requestPermission();
+    if (!hasInitializedCameraRef.current) {
+      hasInitializedCameraRef.current = true;
+      void requestPermission();
     }
   }, [
     photoCount,
-    hasPermission,
     currentPhotoIndex,
     capturedPhotos.length,
     requestPermission,
     setPhotoSession,
   ]);
 
-  /** Do the actual capture → store photo → decide next step */
-  const doCapture = useCallback(() => {
-    const photo = capturePhoto();
-    if (!photo) {
-      captureBusyRef.current = false;
-      setIsCapturing(false);
-      showToast("Gagal mengambil foto. Coba lagi.", "error");
-      return;
+  useEffect(() => {
+    if (fallbackNotice && lastFallbackToastRef.current !== fallbackNotice) {
+      lastFallbackToastRef.current = fallbackNotice;
+      showToast(fallbackNotice, "info");
     }
+  }, [fallbackNotice, showToast]);
 
-    setFlashVisible(true);
-    captureFinishRef.current = setTimeout(() => {
-      setFlashVisible(false);
-      setIsCapturing(false);
-      captureBusyRef.current = false;
-      completePhotoCapture(photo, facingMode === "user");
-      const session = useAppStore.getState();
-      if (session.currentStep === "review") {
-        showToast("Foto selesai. Periksa hasil dan pilih kolom untuk retake jika perlu.", "success");
-      } else {
-        showToast(
-          `Siap untuk kolom ${session.currentPhotoIndex + 1}/${session.totalPhotosNeeded}.`,
-          "info"
-        );
+  /** Do the actual capture → store photo → decide next step */
+  const doCapture = useCallback(async () => {
+    if (isDslrActive) {
+      setIsWaitingDslrCapture(true);
+    }
+    try {
+      const currentSession = useAppStore.getState();
+      const result = await capturePhoto({
+        slotIndex: currentSession.currentPhotoIndex,
+        totalSlots: currentSession.totalPhotosNeeded,
+      });
+      setIsWaitingDslrCapture(false);
+
+      if (!result?.dataUrl) {
+        captureBusyRef.current = false;
+        setIsCapturing(false);
+        showToast("Gagal mengambil foto. Coba lagi.", "error");
+        return;
       }
-    }, 300);
-  }, [capturePhoto, completePhotoCapture, facingMode, showToast]);
+
+      setFlashVisible(true);
+      captureFinishRef.current = setTimeout(() => {
+        setFlashVisible(false);
+        setIsCapturing(false);
+        captureBusyRef.current = false;
+        completePhotoCapture(result.dataUrl, result.mirrored);
+        const session = useAppStore.getState();
+        if (session.currentStep === "review") {
+          showToast("Foto selesai. Periksa hasil dan pilih kolom untuk retake jika perlu.", "success");
+        } else {
+          showToast(
+            `Siap untuk kolom ${session.currentPhotoIndex + 1}/${session.totalPhotosNeeded}.`,
+            "info"
+          );
+        }
+      }, 300);
+    } catch (err) {
+      setIsWaitingDslrCapture(false);
+      captureBusyRef.current = false;
+      setIsCapturing(false);
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Gagal mengambil foto dari DSLR. Coba lagi.";
+      showToast(message, "error");
+    }
+  }, [isDslrActive, capturePhoto, completePhotoCapture, showToast]);
 
   /** Countdown with user-selected duration (3s, 5s, 10s) then capture */
   const startCountdown = useCallback(() => {
@@ -108,7 +148,7 @@ export function CameraScreen() {
         clearInterval(countdownRef.current!);
         countdownRef.current = null;
         setCountdown(null);
-        doCapture();
+        void doCapture();
       } else {
         setCountdown(n);
       }
@@ -370,25 +410,73 @@ export function CameraScreen() {
                     );
                   })}
 
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={`absolute object-cover transition-all duration-300 z-10 ${
-                    facingMode === "user" ? "transform scale-x-[-1]" : ""
-                  }`}
-                  style={
-                    frameMeta?.slots && frameMeta.slots[currentPhotoIndex]
-                      ? {
-                          left: `${frameMeta.slots[currentPhotoIndex].x * 100}%`,
-                          top: `${frameMeta.slots[currentPhotoIndex].y * 100}%`,
-                          width: `${frameMeta.slots[currentPhotoIndex].width * 100}%`,
-                          height: `${frameMeta.slots[currentPhotoIndex].height * 100}%`,
-                        }
-                      : { left: 0, top: 0, width: "100%", height: "100%" }
-                  }
-                />
+                {isDslrActive ? (
+                  dslrLiveViewSupported && dslrLiveViewUrl && !dslrLiveViewError ? (
+                    <img
+                      src={dslrLiveViewUrl}
+                      alt="DSLR Live View"
+                      onError={onDslrLiveViewError}
+                      onLoad={onDslrLiveViewLoad}
+                      className={`absolute object-cover transition-all duration-300 z-10 ${
+                        dslrMirrorPreview ? "transform scale-x-[-1]" : ""
+                      }`}
+                      style={
+                        frameMeta?.slots && frameMeta.slots[currentPhotoIndex]
+                          ? {
+                              left: `${frameMeta.slots[currentPhotoIndex].x * 100}%`,
+                              top: `${frameMeta.slots[currentPhotoIndex].y * 100}%`,
+                              width: `${frameMeta.slots[currentPhotoIndex].width * 100}%`,
+                              height: `${frameMeta.slots[currentPhotoIndex].height * 100}%`,
+                            }
+                          : { left: 0, top: 0, width: "100%", height: "100%" }
+                      }
+                    />
+                  ) : (
+                    <div
+                      className="absolute z-10 flex flex-col items-center justify-center gap-2 bg-[#0B1229] text-white/85 px-4 text-center"
+                      style={
+                        frameMeta?.slots && frameMeta.slots[currentPhotoIndex]
+                          ? {
+                              left: `${frameMeta.slots[currentPhotoIndex].x * 100}%`,
+                              top: `${frameMeta.slots[currentPhotoIndex].y * 100}%`,
+                              width: `${frameMeta.slots[currentPhotoIndex].width * 100}%`,
+                              height: `${frameMeta.slots[currentPhotoIndex].height * 100}%`,
+                            }
+                          : { left: 0, top: 0, width: "100%", height: "100%" }
+                      }
+                    >
+                      <span className="material-symbols-outlined text-3xl text-[#CCFF00]">
+                        photo_camera
+                      </span>
+                      <span className="text-xs font-black uppercase tracking-wide">
+                        {cameraName || "DSLR Siap Memotret"}
+                      </span>
+                      <span className="text-[11px] text-white/60">
+                        Live view tidak aktif — tombol shutter tetap berfungsi
+                      </span>
+                    </div>
+                  )
+                ) : (
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className={`absolute object-cover transition-all duration-300 z-10 ${
+                      facingMode === "user" ? "transform scale-x-[-1]" : ""
+                    }`}
+                    style={
+                      frameMeta?.slots && frameMeta.slots[currentPhotoIndex]
+                        ? {
+                            left: `${frameMeta.slots[currentPhotoIndex].x * 100}%`,
+                            top: `${frameMeta.slots[currentPhotoIndex].y * 100}%`,
+                            width: `${frameMeta.slots[currentPhotoIndex].width * 100}%`,
+                            height: `${frameMeta.slots[currentPhotoIndex].height * 100}%`,
+                          }
+                        : { left: 0, top: 0, width: "100%", height: "100%" }
+                    }
+                  />
+                )}
 
                 {previewFrameUrl && (
                   <img
@@ -402,12 +490,15 @@ export function CameraScreen() {
                   <CameraOverlays
                     hasPermission={hasPermission}
                     error={error}
-                    onRequestPermission={() => requestPermission()}
+                    onRequestPermission={() => void requestPermission()}
                     countdown={countdown}
                     flashVisible={flashVisible}
                     frameMeta={frameMeta}
                     currentPhotoIndex={currentPhotoIndex}
                     onCancel={handleCancelCountdown}
+                    isDslrMode={isDslrActive}
+                    isWaitingDslrCapture={isWaitingDslrCapture}
+                    onFallbackToBrowser={switchToBrowserFallback}
                   />
                 </div>
               </div>
@@ -432,7 +523,11 @@ export function CameraScreen() {
                   </button>
                 ) : (
                   <span className="text-[11px] font-black uppercase text-white bg-[#0038FF] px-3 py-1 rounded-full">
-                    {facingMode === "user" ? "Kamera Depan (Mirror)" : "Kamera Belakang"}
+                    {isDslrActive
+                      ? cameraName || "Kamera DSLR Bridge"
+                      : facingMode === "user"
+                      ? "Kamera Depan (Mirror)"
+                      : "Kamera Belakang"}
                   </span>
                 )}
               </div>

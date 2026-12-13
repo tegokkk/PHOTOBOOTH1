@@ -14,6 +14,9 @@ interface CameraOverlaysProps {
   frameMeta?: { slots: Slot[] } | null;
   currentPhotoIndex: number;
   onCancel?: () => void;
+  isDslrMode?: boolean;
+  isWaitingDslrCapture?: boolean;
+  onFallbackToBrowser?: () => void;
 }
 
 export function CameraOverlays({
@@ -25,6 +28,9 @@ export function CameraOverlays({
   frameMeta,
   currentPhotoIndex,
   onCancel,
+  isDslrMode = false,
+  isWaitingDslrCapture = false,
+  onFallbackToBrowser,
 }: CameraOverlaysProps) {
   return (
     <>
@@ -37,23 +43,36 @@ export function CameraOverlays({
             </span>
           </div>
           <h2 className="text-lg md:text-xl font-black uppercase text-white">
-            Kamera Tidak Dapat Diakses
+            {isDslrMode ? "DSLR Bridge Belum Terhubung" : "Kamera Tidak Dapat Diakses"}
           </h2>
           <p className="text-xs md:text-sm text-white/80 max-w-xs leading-relaxed">
-            Izinkan akses kamera pada browser perangkat ini, lalu tekan tombol di bawah untuk mencoba lagi.
+            {isDslrMode
+              ? "Pastikan kamera DSLR menyala, terhubung via USB ke laptop, dan aplikasi DSLR Bridge sedang aktif."
+              : "Izinkan akses kamera pada browser perangkat ini, lalu tekan tombol di bawah untuk mencoba lagi."}
           </p>
           {error && (
             <p className="text-red-200 text-xs bg-red-950/70 px-3 py-1.5 rounded-xl border border-red-500/40 max-w-xs">
               {error}
             </p>
           )}
-          <button
-            type="button"
-            onClick={onRequestPermission}
-            className="mt-2 min-h-[46px] px-7 py-2.5 rounded-full bg-[#CCFF00] hover:bg-white text-black font-black text-xs uppercase shadow-lg active:scale-95 transition-all cursor-pointer"
-          >
-            Coba Lagi
-          </button>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={onRequestPermission}
+              className="min-h-[46px] px-7 py-2.5 rounded-full bg-[#CCFF00] hover:bg-white text-black font-black text-xs uppercase shadow-lg active:scale-95 transition-all cursor-pointer"
+            >
+              {isDslrMode ? "Hubungkan Ulang DSLR" : "Coba Lagi"}
+            </button>
+            {isDslrMode && onFallbackToBrowser && (
+              <button
+                type="button"
+                onClick={onFallbackToBrowser}
+                className="min-h-[46px] px-6 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/35 font-black text-xs uppercase shadow-lg active:scale-95 transition-all cursor-pointer"
+              >
+                Pakai Kamera Perangkat
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -62,7 +81,17 @@ export function CameraOverlays({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#001A99]/85 backdrop-blur-xs z-50 rounded-2xl">
           <div className="w-11 h-11 border-4 border-white/25 border-t-[#CCFF00] rounded-full animate-spin" />
           <p className="text-[#CCFF00] font-black uppercase text-xs tracking-wider">
-            Menyiapkan Kamera...
+            {isDslrMode ? "Menghubungkan ke DSLR..." : "Menyiapkan Kamera..."}
+          </p>
+        </div>
+      )}
+
+      {/* DSLR Shutter Processing Overlay */}
+      {isWaitingDslrCapture && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/55 backdrop-blur-[2px] z-45 pointer-events-auto">
+          <div className="w-12 h-12 border-4 border-white/25 border-t-[#CCFF00] rounded-full animate-spin" />
+          <p className="text-[#CCFF00] font-black uppercase text-xs md:text-sm tracking-wider px-4 text-center">
+            Tahan Pose · Mengambil Foto DSLR...
           </p>
         </div>
       )}

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { API_URL } from "@/lib/api";
 import { useUIStore } from "@/store/useUIStore";
+import type { CameraMode } from "@/lib/dslrBridge";
 
 export interface FrameSlotData {
   x: number;
@@ -82,6 +83,17 @@ interface AppState {
   resetEdits: () => void;
   timerDuration: 3 | 5 | 10;
   setTimerDuration: (sec: 3 | 5 | 10) => void;
+
+  // ── Hardware camera bridge preferences (persisted per booth device) ──
+  cameraMode: CameraMode;
+  setCameraMode: (mode: CameraMode) => void;
+  dslrBridgeUrl: string;
+  setDslrBridgeUrl: (url: string) => void;
+  dslrMirrorPreview: boolean;
+  setDslrMirrorPreview: (mirror: boolean) => void;
+  dslrMirrorCapture: boolean;
+  setDslrMirrorCapture: (mirror: boolean) => void;
+  resetCameraSettings: () => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -266,6 +278,23 @@ export const useAppStore = create<AppState>()(
       resetEdits: () => set({ brightness: 100, contrast: 100, saturation: 100 }),
       timerDuration: 3,
       setTimerDuration: (sec) => set({ timerDuration: sec }),
+
+      // ── Hardware camera bridge preferences ──────────────────
+      cameraMode: 'auto',
+      setCameraMode: (mode) => set({ cameraMode: mode }),
+      dslrBridgeUrl: '',
+      setDslrBridgeUrl: (url) => set({ dslrBridgeUrl: url }),
+      dslrMirrorPreview: true,
+      setDslrMirrorPreview: (mirror) => set({ dslrMirrorPreview: mirror }),
+      dslrMirrorCapture: false,
+      setDslrMirrorCapture: (mirror) => set({ dslrMirrorCapture: mirror }),
+      resetCameraSettings: () =>
+        set({
+          cameraMode: 'auto',
+          dslrBridgeUrl: '',
+          dslrMirrorPreview: true,
+          dslrMirrorCapture: false,
+        }),
     }),
     {
       name: 'photobooth-storage',
@@ -276,6 +305,10 @@ export const useAppStore = create<AppState>()(
         brightness: state.brightness,
         contrast: state.contrast,
         saturation: state.saturation,
+        cameraMode: state.cameraMode,
+        dslrBridgeUrl: state.dslrBridgeUrl,
+        dslrMirrorPreview: state.dslrMirrorPreview,
+        dslrMirrorCapture: state.dslrMirrorCapture,
       }),
     }
   )

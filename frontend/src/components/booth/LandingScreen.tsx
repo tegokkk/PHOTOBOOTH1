@@ -11,6 +11,7 @@ import {
   ArrowBlack2,
   CircularBadge,
 } from "@/components/ui/hero";
+import { OperatorCameraModal } from "@/components/booth/OperatorCameraModal";
 
 const EXTRUDED_SHADOW =
   "1px 1px 0 #001A99, 2px 2px 0 #001A99, 3px 3px 0 #001A99, 4px 4px 0 #001A99, 5px 5px 0 #001A99, 6px 6px 0 #001A99, 7px 7px 0 #001A99, 8px 8px 0 #001A99";
@@ -19,6 +20,7 @@ export function LandingScreen() {
   const { resetSession, openSession } = useAppStore();
   const [isExiting, setIsExiting] = useState(false);
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+  const [isCameraSettingsOpen, setIsCameraSettingsOpen] = useState(false);
   const [operatorConfirmed, setOperatorConfirmed] = useState(false);
   const [operatorPin, setOperatorPin] = useState("");
   const startButtonRef = useRef<HTMLButtonElement>(null);
@@ -532,10 +534,31 @@ export function LandingScreen() {
                   BUKA SESI (6 MNT)
                 </button>
               </div>
+
+              {operatorConfirmed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPaymentDialogOpen(false);
+                    setIsCameraSettingsOpen(true);
+                  }}
+                  className="w-full min-h-10 py-2 px-3 rounded-full bg-[#0038FF]/10 hover:bg-[#0038FF]/15 text-[#0038FF] font-black text-[11px] uppercase border border-[#0038FF]/20 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span className="material-symbols-outlined text-base">
+                    settings_input_hdmi
+                  </span>
+                  Pengaturan Kamera & DSLR Bridge
+                </button>
+              )}
             </form>
           </div>
         </div>
       )}
+
+      <OperatorCameraModal
+        open={isCameraSettingsOpen}
+        onClose={() => setIsCameraSettingsOpen(false)}
+      />
     </div>
   );
 }
