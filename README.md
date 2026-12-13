@@ -13,6 +13,7 @@
   <a href="https://photobooth1-swart.vercel.app"><strong>Demo Live App</strong></a> &nbsp;·&nbsp;
   <a href="https://photobooth1-swart.vercel.app/api/health">API Health</a> &nbsp;·&nbsp;
   <a href="https://photobooth1-swart.vercel.app/api/ready">DB Readiness</a> &nbsp;·&nbsp;
+  <a href="./docs/DSLR_BRIDGE_SETUP.md">DSLR Bridge Docs</a> &nbsp;·&nbsp;
   <a href="./docs/PRINT_BRIDGE.md">Print Bridge Docs</a> &nbsp;·&nbsp;
   <a href="./backend/MIGRATION_GUIDE.md">Migration Guide</a>
 </p>
@@ -43,11 +44,12 @@
 9. [Instalasi & Menjalankan Lokal](#instalasi--menjalankan-lokal)
 10. [Variabel Lingkungan](#variabel-lingkungan)
 11. [Panduan Deployment (Vercel + Supabase)](#panduan-deployment-vercel--supabase)
-12. [Print Bridge & Cetak 4R](#print-bridge--cetak-4r)
-13. [Keamanan & Privasi](#keamanan--privasi)
-14. [Daftar Perintah](#daftar-perintah)
-15. [Troubleshooting Operasional](#troubleshooting-operasional)
-16. [Riwayat Pembaruan](#riwayat-pembaruan)
+12. [DSLR Bridge Auto-Connect (iPad + DSLR + Laptop)](#dslr-bridge-auto-connect-ipad--dslr--laptop)
+13. [Print Bridge & Cetak 4R](#print-bridge--cetak-4r)
+14. [Keamanan & Privasi](#keamanan--privasi)
+15. [Daftar Perintah](#daftar-perintah)
+16. [Troubleshooting Operasional](#troubleshooting-operasional)
+17. [Riwayat Pembaruan](#riwayat-pembaruan)
 
 ---
 
@@ -101,8 +103,8 @@ Seluruh sistem dijalankan sebagai **1 proyek terpadu di Vercel** (`Root Director
       <td><strong>24 frame aktif</strong> lintas kategori (<code>Aesthetic</code>, <code>Basic</code>, <code>Creative</code>, <code>Cute</code>, <code>Event</code>, <code>Party</code>, <code>Vintage</code>) dengan pratinjau penuh dan indikator jumlah slot pose (1–8 foto).</td>
     </tr>
     <tr>
-      <td><strong>Kamera Kiosk Cerdas</strong></td>
-      <td>Live framing overlay, pilihan countdown 3 / 5 / 10 detik, dukungan kamera depan/belakang/webcam USB eksternal, serta mirroring otomatis pada kamera depan.</td>
+      <td><strong>Kamera Kiosk &amp; DSLR Bridge Auto-Connect</strong></td>
+      <td>Live framing overlay, pilihan countdown 3 / 5 / 10 detik, dukungan kamera iPad/webcam bawaan serta <strong>mode DSLR Bridge Auto-Connect</strong> via laptop (<code>start-dslr-bridge.bat</code>) dengan <strong>fallback otomatis</strong> ke kamera perangkat saat DSLR tidak aktif.</td>
     </tr>
     <tr>
       <td><strong>Periksa &amp; Retake per Kolom</strong></td>
@@ -164,7 +166,9 @@ flowchart LR
         S3Storage[("Backblaze B2 / Cloudflare R2")]
     end
 
-    subgraph Hardware ["Print Hardware Layer"]
+    subgraph Hardware ["Hardware Layer (Laptop Bridge — Opsional)"]
+        DslrBridge["DSLR Bridge Auto-Connect (start-dslr-bridge.bat)"]
+        DSLR["Kamera DSLR (USB Tethering)"]
         PrintBridge["Print Bridge (Opsional)"]
         Printer["Photo Printer 4R"]
     end
@@ -174,6 +178,8 @@ flowchart LR
     Kiosk -->|Same-Origin /api/*| API
     API --> Prisma --> Supabase
     API -->|S3 Client SDK| S3Storage
+    DslrBridge -.->|Auto-Register /api/bridge| API
+    Kiosk -.->|HTTPS Tunnel Live View & Capture| DslrBridge --> DSLR
     Kiosk -.->|Webhook Lokal| PrintBridge --> Printer
     Kiosk -.->|Browser Print| Printer
 ```
@@ -211,14 +217,14 @@ PHOTOBOOTH/
 │   │   ├── pages/api/[[...slug]].ts    # Catch-all API route yang menjalankan Express 5 app
 │   │   ├── server/                     # Runtime backend Express terpadu (app.js, controllers, routes, services, lib)
 │   │   ├── components/
-│   │   │   ├── booth/                  # LandingScreen, BoothHeader (+ timer 6 menit), FrameSelection, Camera, Review, Preview
+│   │   │   ├── booth/                  # LandingScreen, OperatorCameraModal, BoothHeader (+ timer 6 menit), FrameSelection, Camera, Review, Preview
 │   │   │   ├── editor/                 # Panel filter EditPanel
 │   │   │   ├── export/                 # Modal QR share & unduh lokal (ExportDialog)
 │   │   │   ├── frame/                  # Komponen pemilih & pratinjau bingkai
 │   │   │   ├── print/                  # Dialog konfigurasi cetak 4R (PrintPreviewDialog)
 │   │   │   └── ui/                     # Komponen UI & animasi top-down ReceiptPrinter
-│   │   ├── hooks/                      # Custom hook (useCamera)
-│   │   ├── lib/                        # compositor.ts (1:1 HD), frameMeta, api, print4R, printAdapter, printQueue
+│   │   ├── hooks/                      # Custom hook (useCamera, useBoothCamera)
+│   │   ├── lib/                        # compositor.ts (1:1 HD), dslrBridge, frameMeta, api, print4R, printAdapter, printQueue
 │   │   ├── store/                      # State management Zustand (useAppStore, useAuthStore, useUIStore)
 │   │   └── types/                      # Definisi tipe TypeScript
 │   ├── next.config.ts
@@ -226,11 +232,12 @@ PHOTOBOOTH/
 │   ├── tsconfig.json
 │   └── vercel.json                     # Konfigurasi durasi fungsi serverless Vercel
 │
-├── docs/                               # Dokumentasi teknis (PRINT_BRIDGE.md) & screenshot antarmuka
+├── docs/                               # Dokumentasi teknis (DSLR_BRIDGE_SETUP.md, PRINT_BRIDGE.md) & screenshot antarmuka
 ├── expo-poster/                        # Poster promosi, X-banner, & materi Coming Soon
 ├── FRAME/                              # Arsip file master & sumber desain (.figcraft / PNG)
 ├── proposal_ti_expo_2026/              # Berkas proposal & dokumentasi event TI Expo 2026
-├── scripts/                            # Utilitas backup, validasi rilis, & generator proposal
+├── scripts/                            # DSLR bridge server/launcher, utilitas backup, validasi rilis, & generator proposal
+├── start-dslr-bridge.bat               # Launcher klik-2x Auto-Connect DSLR Bridge untuk laptop Windows
 ├── ARCHITECTURE.md                     # Catatan arsitektur & panduan teknis mendalam
 ├── PHOTOBOOTH_USAHA_PLAN.md            # Rencana operasional & komersialisasi
 └── README.md
@@ -276,6 +283,11 @@ PHOTOBOOTH/
       <td>Referensi <code>photo_id</code></td>
       <td>Mencatat status antrean cetak (<code>queued</code>, <code>printing</code>, <code>completed</code>, <code>failed</code>) dan jumlah salinan.</td>
     </tr>
+    <tr>
+      <td><code>bridge_registry</code></td>
+      <td>Standalone (auto-created)</td>
+      <td>Menyimpan alamat aktif laptop DSLR Bridge (Auto-Connect) beserta TTL kedaluwarsa otomatis 5 menit.</td>
+    </tr>
   </tbody>
 </table>
 
@@ -299,6 +311,9 @@ PHOTOBOOTH/
     <tr><td><code>GET</code></td><td><code>/api/share/:token</code></td><td>Mengambil metadata foto untuk halaman unduh QR (<code>/share/[token]</code>).</td></tr>
     <tr><td><code>GET</code></td><td><code>/api/media/:filename</code></td><td>Streaming aman file foto privat dari S3 Storage dengan validasi token akses.</td></tr>
     <tr><td><code>POST</code></td><td><code>/api/print</code></td><td>Mencatat &amp; memperbarui status antrean cetak 4R.</td></tr>
+    <tr><td><code>GET</code></td><td><code>/api/bridge/current</code></td><td>Mengambil alamat DSLR Bridge aktif (Auto-Connect) jika laptop bridge sedang berjalan.</td></tr>
+    <tr><td><code>POST</code></td><td><code>/api/bridge/register</code></td><td>Mendaftarkan / memperbarui heartbeat alamat DSLR Bridge dari laptop (divalidasi PIN operator).</td></tr>
+    <tr><td><code>DELETE</code></td><td><code>/api/bridge/register</code></td><td>Menghapus pendaftaran DSLR Bridge saat launcher di laptop ditutup.</td></tr>
   </tbody>
 </table>
 
@@ -456,6 +471,11 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
       <td><code>""</code> <em>(opsional)</em></td>
     </tr>
     <tr>
+      <td><code>NEXT_PUBLIC_DSLR_BRIDGE_URL</code></td>
+      <td>Endpoint DSLR Bridge manual (opsional; kosong = Auto-Connect atau kamera bawaan iPad).</td>
+      <td><code>""</code> <em>(opsional)</em></td>
+    </tr>
+    <tr>
       <td><code>TRUST_PROXY</code></td>
       <td>Jumlah hop proxy untuk akurasi rate-limit IP di belakang Vercel Edge.</td>
       <td><code>1</code></td>
@@ -498,6 +518,22 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
 
 ---
 
+## DSLR Bridge Auto-Connect (iPad + DSLR + Laptop)
+
+Setup profesional untuk menggunakan **iPad sebagai layar sentuh pelanggan**, **DSLR sebagai kamera utama**, dan **Laptop sebagai jembatan USB** ke DSLR + Printer — **tanpa perlu menyalin link ke iPad dan tetap 100% bisa dipakai tanpa DSLR**:
+
+- **Tanpa DSLR (Default / Laptop Mati):** Langsung buka web di iPad/perangkat → otomatis memakai kamera bawaan seperti biasa.
+- **Dengan DSLR (Auto-Connect):**
+  1. Sambungkan DSLR ke laptop via kabel USB (jalankan **digiCamControl** + aktifkan *Webserver* di Windows).
+  2. Klik 2x **`start-dslr-bridge.bat`** dari Windows File Explorer pada laptop lalu pilih `1` (DSLR Asli) atau `2` (Mode Simulasi).
+  3. Launcher otomatis membuka HTTPS Tunnel (Cloudflare) dan mendaftarkannya ke `/api/bridge/register`.
+  4. Buka web di **iPad** seperti biasa → layar kamera otomatis menampilkan *Live View* & memicu shutter DSLR (0x copas link).
+- **Pengaturan Operator (Opsional):** Di layar awal, klik **Mulai Sesi Foto** → masukkan PIN operator → klik **Pengaturan Kamera & DSLR Bridge** untuk memaksa mode kamera, tes koneksi, atau mengatur opsi *mirror*.
+
+Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.md).
+
+---
+
 ## Print Bridge & Cetak 4R
 
 - **Standar Media 4R**: Seluruh bingkai ditempatkan pada lembar portrait **4 × 6 inci** (`101,6 × 152,4 mm`) dengan raster **`1200 × 1800` px @ 300 DPI** (mendukung 1–3 salinan dan opsi strip kembar).
@@ -531,7 +567,8 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
     <tr><td><code>frontend/</code></td><td><code>npm start</code></td><td>Menjalankan server produksi hasil build</td></tr>
     <tr><td><code>frontend/</code></td><td><code>npm run lint</code></td><td>Memeriksa standar kode dengan ESLint</td></tr>
     <tr><td><code>frontend/</code></td><td><code>npx prisma db push</code></td><td>Sinkronisasi skema Prisma ke Supabase (pakai port <code>5432</code>)</td></tr>
-    <tr><td><code>frontend/</code></td><td><code>node --test src/store/useAppStore.test.mjs src/lib/print4R.test.mjs</code></td><td>Menjalankan automated test alur sesi/retake &amp; geometri cetak 4R</td></tr>
+    <tr><td><code>frontend/</code></td><td><code>node --test src/lib/dslrBridge.test.mjs src/store/useAppStore.test.mjs src/lib/print4R.test.mjs</code></td><td>Menjalankan automated test DSLR bridge, alur sesi/retake, &amp; geometri cetak 4R</td></tr>
+    <tr><td><code>root/</code></td><td><code>start-dslr-bridge.bat</code></td><td>Menjalankan launcher Auto-Connect DSLR Bridge + HTTPS tunnel di laptop Windows</td></tr>
     <tr><td><code>backend/</code></td><td><code>node prisma/seed.js</code></td><td>Mengisi ulang katalog frame &amp; slot ke database</td></tr>
     <tr><td><code>backend/</code></td><td><code>npm run photos:cleanup</code></td><td>Menghapus foto tamu yang melewati masa retensi</td></tr>
   </tbody>
@@ -565,6 +602,10 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
       <td>Frame baru tampil ikon gambar pecah (<code>404</code>)</td>
       <td>Pastikan file <code>.png</code> dan <code>-preview.webp</code> di <code>frontend/public/frames/</code> sudah di-push ke <code>main</code> dan status deployment terbaru di Vercel Dashboard sudah <strong>Ready</strong>, lalu lakukan hard-refresh (<code>Ctrl + Shift + R</code>).</td>
     </tr>
+    <tr>
+      <td>DSLR Bridge terputus atau laptop mati saat acara</td>
+      <td>Pada mode default (<strong>Otomatis</strong>), iPad akan otomatis beralih kembali ke kamera bawaan perangkat. Pada mode <strong>Wajib DSLR</strong>, tekan tombol <em>Pakai Kamera Perangkat</em> di layar kamera atau jalankan ulang <code>start-dslr-bridge.bat</code> di laptop.</td>
+    </tr>
   </tbody>
 </table>
 
@@ -580,6 +621,12 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>13 Des 2026</strong></td>
+      <td>
+        Penambahan <strong>Mode DSLR Bridge Auto-Connect</strong> (iPad touchscreen + Laptop USB bridge ke DSLR via <code>digiCamControl</code> / <code>gPhoto2</code> / simulator <code>mock</code>) dengan endpoint <code>/api/bridge/*</code>, launcher 1-klik <code>start-dslr-bridge.bat</code> (Cloudflare HTTPS Tunnel + auto-register + heartbeat), modal <strong>Pengaturan Kamera Operator</strong> ber-PIN, serta jaminan <strong>fallback otomatis</strong> ke kamera iPad saat tanpa DSLR.
+      </td>
+    </tr>
     <tr>
       <td><strong>1–7 Des 2026</strong></td>
       <td>
