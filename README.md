@@ -15,10 +15,11 @@
   <a href="https://photobooth1-swart.vercel.app/api/ready">DB Readiness</a> &nbsp;·&nbsp;
   <a href="./docs/DSLR_BRIDGE_SETUP.md">DSLR Bridge Docs</a> &nbsp;·&nbsp;
   <a href="./docs/PRINT_BRIDGE.md">Print Bridge Docs</a> &nbsp;·&nbsp;
-  <a href="./backend/MIGRATION_GUIDE.md">Migration Guide</a>
+  <a href="./docs/hki/surat-pencatatan-ciptaan-001684039.pdf">Sertifikat HKI</a>
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/HKI%20DJKI-No.%20001684039-B8860B?style=flat-square" alt="HKI Terdaftar DJKI No. 001684039" />
   <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js 20+" />
   <img src="https://img.shields.io/badge/Next.js-16%20(Turbopack)-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=20232A" alt="React 19" />
@@ -50,6 +51,7 @@
 15. [Daftar Perintah](#daftar-perintah)
 16. [Troubleshooting Operasional](#troubleshooting-operasional)
 17. [Riwayat Pembaruan](#riwayat-pembaruan)
+18. [Hak Kekayaan Intelektual (HKI) & Lisensi](#hak-kekayaan-intelektual-hki--lisensi)
 
 ---
 
@@ -232,7 +234,7 @@ PHOTOBOOTH/
 │   ├── tsconfig.json
 │   └── vercel.json                     # Konfigurasi durasi fungsi serverless Vercel
 │
-├── docs/                               # Dokumentasi teknis (DSLR_BRIDGE_SETUP.md, PRINT_BRIDGE.md) & screenshot antarmuka
+├── docs/                               # Dokumentasi teknis (DSLR_BRIDGE_SETUP.md, PRINT_BRIDGE.md), sertifikat HKI (hki/), & screenshot antarmuka
 ├── expo-poster/                        # Poster promosi, X-banner, & materi Coming Soon
 ├── FRAME/                              # Arsip file master & sumber desain (.figcraft / PNG)
 ├── proposal_ti_expo_2026/              # Berkas proposal & dokumentasi event TI Expo 2026
@@ -650,8 +652,46 @@ Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.m
 
 ---
 
-## Lisensi & Kontributor
+## Hak Kekayaan Intelektual (HKI) & Lisensi
 
-- **Pengembang & Hak Cipta**: [tegokkk](https://github.com/tegokkk)
-- **Proyek**: POINTER PHOTOBOOTH
-- Dibuat untuk penyelenggaraan event, TI Expo 2026, dan kebutuhan photobooth komersial. Penggunaan dan modifikasi komersial tunduk pada izin pemilik repositori.
+Karya perangkat lunak **POINTER PHOTOBOOTH** telah dicatatkan secara resmi pada **Kementerian Hukum Republik Indonesia — Direktorat Jenderal Kekayaan Intelektual (DJKI)** berdasarkan **Undang-Undang Nomor 28 Tahun 2014 tentang Hak Cipta**.
+
+<table width="100%">
+  <tbody>
+    <tr>
+      <th align="left" width="34%">Nomor Pencatatan</th>
+      <td align="left" width="66%"><strong><code>001684039</code></strong></td>
+    </tr>
+    <tr>
+      <th align="left">Nomor &amp; Tanggal Permohonan</th>
+      <td align="left"><code>EC002026262450</code> &mdash; 8 Desember 2026</td>
+    </tr>
+    <tr>
+      <th align="left">Jenis Ciptaan</th>
+      <td align="left">Program Komputer</td>
+    </tr>
+    <tr>
+      <th align="left">Judul Ciptaan</th>
+      <td align="left"><em>POINTER PHOTOBOOTH: aplikasi photobooth berbasis web untuk event, dengan pilihan frame, foto ulang per slot, cetak 4R, dan berbagi hasil via QR code.</em></td>
+    </tr>
+    <tr>
+      <th align="left">Pencipta &amp; Pemegang Hak Cipta</th>
+      <td align="left"><strong>Tego Saputra</strong> (<a href="https://github.com/tegokkk">@tegokkk</a>) &mdash; Indonesia</td>
+    </tr>
+    <tr>
+      <th align="left">Tanggal &amp; Tempat Diumumkan</th>
+      <td align="left">8 Desember 2026, di Kota Bandar Lampung</td>
+    </tr>
+    <tr>
+      <th align="left">Jangka Waktu Pelindungan</th>
+      <td align="left">Berlaku selama <strong>50 (lima puluh) tahun</strong> sejak ciptaan pertama kali diumumkan</td>
+    </tr>
+    <tr>
+      <th align="left">Dokumen Resmi</th>
+      <td align="left"><a href="./docs/hki/surat-pencatatan-ciptaan-001684039.pdf"><strong>Surat Pencatatan Ciptaan — DJKI (PDF)</strong></a></td>
+    </tr>
+  </tbody>
+</table>
+
+- **Hak Cipta © 2026 Tego Saputra — All Rights Reserved.** Lihat berkas [LICENSE](./LICENSE) untuk ketentuan lengkap.
+- Dilarang memperbanyak, memodifikasi, mendistribusikan, atau menggunakan kode sumber maupun aset proyek ini untuk keperluan komersial maupun non-komersial tanpa izin tertulis dari Pemegang Hak Cipta.
