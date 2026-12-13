@@ -134,29 +134,46 @@ async function unregisterWithWeb() {
 
 async function main() {
   console.log("=========================================================");
-  console.log("       POINTER BOOTH - AUTO-CONNECT DSLR BRIDGE");
+  console.log("  POINTER BOOTH - UNIFIED BRIDGE (DSLR + AUTO-PRINT 4R)");
   console.log("=========================================================");
   console.log("");
 
   let driver = (process.env.DSLR_DRIVER || "").toLowerCase();
   if (!driver) {
-    console.log("Pilih mode kamera:");
-    console.log("  [1] DSLR Asli (Windows - digiCamControl)");
-    console.log("  [2] Mode Simulasi / Tes (Tanpa kamera DSLR)");
+    console.log("1. Pilih mode KAMERA:");
+    console.log("   [1] DSLR Asli (Windows - digiCamControl)");
+    console.log("   [2] Mode Simulasi DSLR (Tes tanpa kamera DSLR)");
+    console.log("   [3] Tanpa DSLR (Kamera pakai iPad, Laptop khusus Printer)");
     console.log("");
-    const choice = await ask("Ketik 1 atau 2 lalu tekan Enter [default 2]: ");
-    driver = choice === "1" ? "digicamcontrol" : "mock";
+    const choice = await ask("   Ketik 1, 2, atau 3 lalu Enter [default 2]: ");
+    driver = choice === "1" ? "digicamcontrol" : choice === "3" ? "none" : "mock";
+  }
+
+  let printDriver = (process.env.PRINT_DRIVER || "").toLowerCase();
+  if (!printDriver) {
+    console.log("");
+    console.log("2. Pilih mode PRINTER 4R:");
+    console.log("   [1] Auto-Print ke Printer Default Windows (USB)");
+    console.log("   [2] Mode Simulasi Print (Simpan file 4R ke folder prints/)");
+    console.log("");
+    const printChoice = await ask("   Ketik 1 atau 2 lalu Enter [default 1]: ");
+    printDriver = printChoice === "2" ? "mock" : process.platform === "win32" ? "windows" : "cups";
   }
 
   console.log("");
-  console.log(`> Menjalankan DSLR Bridge lokal (driver: ${driver})...`);
+  console.log(`> Menjalankan Unified Bridge lokal (kamera: ${driver}, printer: ${printDriver})...`);
 
   const bridgeProc = spawn(
     process.execPath,
     [path.join(ROOT_DIR, "scripts", "dslr-bridge-server.mjs")],
     {
       cwd: ROOT_DIR,
-      env: { ...process.env, DSLR_DRIVER: driver, PORT: String(PORT) },
+      env: {
+        ...process.env,
+        DSLR_DRIVER: driver,
+        PRINT_DRIVER: printDriver,
+        PORT: String(PORT),
+      },
       stdio: ["ignore", "pipe", "pipe"],
     }
   );
@@ -167,8 +184,13 @@ async function main() {
   });
 
   const localHealth = await waitForLocalBridge();
-  const cameraName = localHealth?.cameraName || (driver === "mock" ? "DSLR Mock Simulator" : "DSLR Bridge");
-  console.log(`> Bridge lokal aktif (${cameraName}).`);
+  const cameraName =
+    driver === "none"
+      ? "Kamera iPad (Laptop Khusus Printer)"
+      : localHealth?.cameraName ||
+        (driver === "mock" ? "DSLR Mock Simulator" : "DSLR Bridge");
+  const printerName = localHealth?.printerName || "Printer Default Laptop";
+  console.log(`> Bridge lokal aktif (Kamera: ${cameraName} | Printer: ${printerName}).`);
   console.log("> Membuka HTTPS Tunnel (tunggu 3-5 detik)...");
 
   const cfBin = findCloudflaredBinary();
@@ -235,10 +257,11 @@ async function main() {
       if (reg.ok) {
         console.log("");
         console.log("=========================================================");
-        console.log("  SIAP DIPAKAI! iPad OTOMATIS TERHUBUNG KE DSLR LAPTOP");
+        console.log("  SIAP DIPAKAI! iPad OTOMATIS TERHUBUNG KE LAPTOP BOOTH");
         console.log("---------------------------------------------------------");
         console.log(`  Web iPad : ${BOOTH_WEB_URL}`);
         console.log(`  Kamera   : ${cameraName}`);
+        console.log(`  Printer  : ${printerName}`);
         console.log("  Status   : AUTO-CONNECT AKTIF (TIDAK PERLU COPAS LINK)");
         console.log("=========================================================");
         console.log("  Biarkan jendela ini terbuka selama acara berlangsung.");

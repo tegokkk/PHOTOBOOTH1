@@ -520,14 +520,14 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
 
 ## DSLR Bridge Auto-Connect (iPad + DSLR + Laptop)
 
-Setup profesional untuk menggunakan **iPad sebagai layar sentuh pelanggan**, **DSLR sebagai kamera utama**, dan **Laptop sebagai jembatan USB** ke DSLR + Printer — **tanpa perlu menyalin link ke iPad dan tetap 100% bisa dipakai tanpa DSLR**:
+Setup profesional untuk menggunakan **iPad sebagai layar sentuh pelanggan**, **DSLR sebagai kamera utama**, dan **Laptop sebagai jembatan USB terpadu** ke **DSLR + Printer 4R** — **tanpa perlu menyalin link ke iPad dan tetap 100% bisa dipakai tanpa DSLR/Laptop**:
 
-- **Tanpa DSLR (Default / Laptop Mati):** Langsung buka web di iPad/perangkat → otomatis memakai kamera bawaan seperti biasa.
-- **Dengan DSLR (Auto-Connect):**
-  1. Sambungkan DSLR ke laptop via kabel USB (jalankan **digiCamControl** + aktifkan *Webserver* di Windows).
-  2. Klik 2x **`start-dslr-bridge.bat`** dari Windows File Explorer pada laptop lalu pilih `1` (DSLR Asli) atau `2` (Mode Simulasi).
+- **Tanpa Laptop (Default):** Langsung buka web di iPad → kamera memakai kamera bawaan iPad dan cetak memakai dialog browser/AirPrint seperti biasa.
+- **Dengan Laptop Unified Bridge (Auto-Connect DSLR + Auto-Print 4R):**
+  1. Sambungkan DSLR (buka **digiCamControl** + aktifkan *Webserver* & *Live View*) dan Printer 4R USB (*Default Printer* Windows) ke laptop.
+  2. Klik 2x **`start-dslr-bridge.bat`** dari Windows File Explorer pada laptop lalu pilih mode kamera (`1` DSLR Asli / `2` Simulasi / `3` Tanpa DSLR khusus Printer) dan mode printer (`1` Printer Default Windows / `2` Simulasi Print ke folder `prints/`).
   3. Launcher otomatis membuka HTTPS Tunnel (Cloudflare) dan mendaftarkannya ke `/api/bridge/register`.
-  4. Buka web di **iPad** seperti biasa → layar kamera otomatis menampilkan *Live View* & memicu shutter DSLR (0x copas link).
+  4. Buka web di **iPad** seperti biasa → kamera otomatis memakai DSLR dan tombol **Cetak 4R** langsung mencetak otomatis ke printer USB di laptop tanpa popup (0x copas link, lengkap dengan arsip lokal di `prints/` dan proteksi duplikat `jobId`).
 - **Pengaturan Operator (Opsional):** Di layar awal, klik **Mulai Sesi Foto** → masukkan PIN operator → klik **Pengaturan Kamera & DSLR Bridge** untuk memaksa mode kamera, tes koneksi, atau mengatur opsi *mirror*.
 
 Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.md).
@@ -624,7 +624,7 @@ Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.m
     <tr>
       <td><strong>13 Des 2026</strong></td>
       <td>
-        Penambahan <strong>Mode DSLR Bridge Auto-Connect</strong> (iPad touchscreen + Laptop USB bridge ke DSLR via <code>digiCamControl</code> / <code>gPhoto2</code> / simulator <code>mock</code>) dengan endpoint <code>/api/bridge/*</code>, launcher 1-klik <code>start-dslr-bridge.bat</code> (Cloudflare HTTPS Tunnel + auto-register + heartbeat), modal <strong>Pengaturan Kamera Operator</strong> ber-PIN, serta jaminan <strong>fallback otomatis</strong> ke kamera iPad saat tanpa DSLR.
+        Penambahan <strong>Unified Booth Bridge Auto-Connect</strong> (iPad touchscreen + Laptop USB bridge terpadu untuk <strong>DSLR</strong> via <code>digiCamControl</code> / <code>gPhoto2</code> / <code>mock</code> sekaligus <strong>Auto-Print 4R</strong> ke Printer USB Windows/CUPS + arsip <code>prints/</code>) melalui endpoint <code>/api/bridge/*</code> dan launcher 1-klik <code>start-dslr-bridge.bat</code> (Cloudflare HTTPS Tunnel + auto-register + heartbeat), modal <strong>Pengaturan Kamera Operator</strong> ber-PIN, serta jaminan <strong>fallback otomatis</strong> ke kamera iPad &amp; Browser Print saat tanpa laptop.
       </td>
     </tr>
     <tr>

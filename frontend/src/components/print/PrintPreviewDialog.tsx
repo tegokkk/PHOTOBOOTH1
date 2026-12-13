@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useUIStore } from "@/store/useUIStore";
-import { hasPrintBridge, retryPrintJob, sendPrintJob } from "@/lib/printAdapter";
+import {
+  resolveActivePrintBridge,
+  retryPrintJob,
+  sendPrintJob,
+  type ActivePrintBridge,
+} from "@/lib/printAdapter";
 import { createPrintJob, PrintJob, updatePrintJob } from "@/lib/printQueue";
 import { prepare4RPrint, type PrintFitMode, type PrintLayout } from "@/lib/print4R";
 
@@ -37,8 +42,20 @@ export function PrintPreviewDialog({
     error?: string;
   } | null>(null);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  const [activeBridge, setActiveBridge] = useState<ActivePrintBridge | null>(null);
   const afterPrintCleanupRef = useRef<(() => void) | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    void resolveActivePrintBridge().then((bridge) => {
+      if (active) setActiveBridge(bridge);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !compositeDataUrl) return;
@@ -144,7 +161,10 @@ export function PrintPreviewDialog({
     if (isPrinting || !printImage) return;
     setIsPrinting(true);
     try {
-      if (!hasPrintBridge()) {
+      const bridge = activeBridge || (await resolveActivePrintBridge());
+      if (bridge && !activeBridge) setActiveBridge(bridge);
+
+      if (!bridge) {
         const job = createPrintJob({
           imageDataUrl: printImage,
           frameName,
@@ -156,13 +176,16 @@ export function PrintPreviewDialog({
         });
         await handleBrowserPrint();
       } else {
-        const job = await sendPrintJob({
-          imageDataUrl: printImage,
-          frameName,
-          copies,
-        });
+        const job = await sendPrintJob(
+          {
+            imageDataUrl: printImage,
+            frameName,
+            copies,
+          },
+          bridge.endpointUrl
+        );
         setPrintJob(job);
-        showToast("Job dikirim ke printer bridge.", "success");
+        showToast(`Foto dikirim otomatis ke ${bridge.printerName}.`, "success");
       }
     } catch (error) {
       console.error("Print bridge error:", error);
@@ -180,11 +203,30 @@ export function PrintPreviewDialog({
     }
   };
 
+  const handleFallbackBrowserPrint = async () => {
+    if (isPrinting || !printImage) return;
+    setIsPrinting(true);
+    try {
+      const job =
+        printJob ||
+        createPrintJob({
+          imageDataUrl: printImage,
+          frameName,
+          copies,
+        });
+      setPrintJob({ ...job, status: "printing", errorMessage: undefined });
+      await handleBrowserPrint();
+    } finally {
+      setIsPrinting(false);
+    }
+  };
+
   const handleRetry = async () => {
     if (!printJob || isPrinting) return;
     setIsPrinting(true);
     try {
-      if (!hasPrintBridge()) {
+      const bridge = activeBridge || (await resolveActivePrintBridge());
+      if (!bridge) {
         const retryJob: PrintJob = {
           ...printJob,
           status: "printing",
@@ -200,8 +242,8 @@ export function PrintPreviewDialog({
         });
         await handleBrowserPrint();
       } else {
-        setPrintJob(await retryPrintJob(printJob));
-        showToast("Cetak ulang berhasil dikirim.", "success");
+        setPrintJob(await retryPrintJob(printJob, bridge.endpointUrl));
+        showToast(`Cetak ulang dikirim ke ${bridge.printerName}.`, "success");
       }
     } catch (error) {
       const failedJob =
@@ -292,6 +334,16 @@ export function PrintPreviewDialog({
                 </div>
               </div>
               <div className="rounded-2xl border border-blue-100 bg-blue-50 p-3.5">
+                {activeBridge && (
+                  <div className="mb-2.5 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-900">
+                    <span className="material-symbols-outlined text-base shrink-0">
+                      print_connect
+                    </span>
+                    <span className="truncate">
+                      Auto-Print Laptop Aktif · {activeBridge.printerName}
+                    </span>
+                  </div>
+                )}
                 <p className="text-sm font-bold text-[#0038FF]">Ukuran tetap: 4R · 10,16 × 15,24 cm</p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
                   {fitMode === "cover"
@@ -299,7 +351,15 @@ export function PrintPreviewDialog({
                     : "Mode Utuh menjaga seluruh tepi bingkai tetap terlihat dengan area sisa berwarna putih."}
                 </p>
                 <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                  Pada dialog printer: pilih kertas <strong>4 × 6 inci (102 × 152 mm)</strong>, <strong>Margins: None</strong>, <strong>Scale: 100% / Actual size</strong>, matikan header/footer, dan aktifkan <strong>Borderless</strong> jika printer mendukung.
+                  {activeBridge ? (
+                    <>
+                      Tekan <strong>Cetak 4R</strong> untuk mencetak langsung secara otomatis ke printer di laptop tanpa popup.
+                    </>
+                  ) : (
+                    <>
+                      Pada dialog printer: pilih kertas <strong>4 × 6 inci (102 × 152 mm)</strong>, <strong>Margins: None</strong>, <strong>Scale: 100% / Actual size</strong>, matikan header/footer, dan aktifkan <strong>Borderless</strong> jika printer mendukung.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -452,14 +512,26 @@ export function PrintPreviewDialog({
                 )}
 
                 {printJob.status === "failed" && (
-                  <button
-                    type="button"
-                    onClick={handleRetry}
-                    disabled={isPrinting}
-                    className="mt-3 w-full min-h-[44px] px-4 py-2.5 rounded-full bg-white hover:bg-gray-100 text-black border border-red-200 font-black text-xs uppercase transition-all cursor-pointer"
-                  >
-                    Coba Cetak Lagi
-                  </button>
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRetry}
+                      disabled={isPrinting}
+                      className="min-h-[44px] px-4 py-2.5 rounded-full bg-white hover:bg-gray-100 text-black border border-red-200 font-black text-xs uppercase transition-all cursor-pointer"
+                    >
+                      Coba Cetak Lagi
+                    </button>
+                    {activeBridge && (
+                      <button
+                        type="button"
+                        onClick={() => void handleFallbackBrowserPrint()}
+                        disabled={isPrinting}
+                        className="min-h-[44px] px-4 py-2.5 rounded-full bg-white hover:bg-gray-100 text-[#0038FF] border border-[#0038FF]/30 font-black text-xs uppercase transition-all cursor-pointer"
+                      >
+                        Cetak via Browser
+                      </button>
+                    )}
+                  </div>
                 )}
                 {printJob.status === "completed" && (
                   <button

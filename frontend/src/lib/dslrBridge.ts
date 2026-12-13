@@ -9,6 +9,9 @@ export interface DslrBridgeHealth {
   liveViewMode: LiveViewMode;
   liveViewPath: string;
   capturePath: string;
+  printSupported: boolean;
+  printPath: string;
+  printerName: string | null;
   bridgeVersion: string | null;
   error?: string;
 }
@@ -156,6 +159,9 @@ export async function checkDslrBridgeHealth(
       liveViewMode: "snapshot",
       liveViewPath: "/liveview.jpg",
       capturePath: "/capture",
+      printSupported: false,
+      printPath: "/print",
+      printerName: null,
       bridgeVersion: null,
       error: "URL DSLR Bridge belum diisi.",
     };
@@ -181,6 +187,9 @@ export async function checkDslrBridgeHealth(
         liveViewMode: "snapshot",
         liveViewPath: "/liveview.jpg",
         capturePath: "/capture",
+        printSupported: false,
+        printPath: "/print",
+        printerName: null,
         bridgeVersion: null,
         error: `DSLR Bridge merespons HTTP ${res.status}.`,
       };
@@ -209,6 +218,15 @@ export async function checkDslrBridgeHealth(
         typeof data.capturePath === "string" && data.capturePath.trim()
           ? data.capturePath.trim()
           : "/capture",
+      printSupported: Boolean(data.printSupported),
+      printPath:
+        typeof data.printPath === "string" && data.printPath.trim()
+          ? data.printPath.trim()
+          : "/print",
+      printerName:
+        typeof data.printerName === "string" && data.printerName.trim()
+          ? data.printerName.trim()
+          : null,
       bridgeVersion:
         typeof data.bridgeVersion === "string" ? data.bridgeVersion : null,
       error: connected
@@ -225,6 +243,9 @@ export async function checkDslrBridgeHealth(
       liveViewMode: "snapshot",
       liveViewPath: "/liveview.jpg",
       capturePath: "/capture",
+      printSupported: false,
+      printPath: "/print",
+      printerName: null,
       bridgeVersion: null,
       error: isAbort
         ? "Koneksi ke DSLR Bridge timeout. Pastikan laptop dan iPad di Wi-Fi yang sama."

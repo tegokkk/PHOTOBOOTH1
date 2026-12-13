@@ -107,6 +107,9 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
         liveViewMode: "snapshot",
         liveViewPath: "/liveview.jpg",
         capturePath: "/capture",
+        printSupported: false,
+        printPath: "/print",
+        printerName: null,
         bridgeVersion: null,
         error: "Belum ada laptop DSLR Bridge aktif. Jalankan start-dslr-bridge.bat di laptop atau isi URL manual.",
       });
@@ -303,6 +306,9 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
                       </div>
                       <div className="text-[11px] font-semibold opacity-80">
                         Live View: {testResult.liveViewSupported ? testResult.liveViewMode.toUpperCase() : "Tidak aktif"}
+                        {testResult.printSupported
+                          ? ` · Auto-Print: ${testResult.printerName || "Aktif"}`
+                          : ""}
                       </div>
                     </>
                   ) : (
