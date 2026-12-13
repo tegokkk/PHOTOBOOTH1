@@ -3,12 +3,15 @@
 import { useEffect, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
 import { useUIStore } from "@/store/useUIStore";
+import { API_URL } from "@/lib/api";
 import {
   checkDslrBridgeHealth,
+  fetchAutoRegisteredBridge,
   getEnvDslrBridgeUrl,
   hasMixedContentRisk,
   normalizeBridgeUrl,
   resolveEffectiveBridgeUrl,
+  type AutoRegisteredBridge,
   type CameraMode,
   type DslrBridgeHealth,
 } from "@/lib/dslrBridge";
@@ -69,10 +72,21 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
   const [draftMirrorCapture, setDraftMirrorCapture] = useState(dslrMirrorCapture);
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<DslrBridgeHealth | null>(null);
+  const [autoBridge, setAutoBridge] = useState<AutoRegisteredBridge | null>(null);
 
   const envBridgeUrl = getEnvDslrBridgeUrl();
-  const effectiveUrl = resolveEffectiveBridgeUrl(draftUrl);
+  const effectiveUrl = resolveEffectiveBridgeUrl(draftUrl) || autoBridge?.bridgeUrl || "";
   const mixedContentWarning = hasMixedContentRisk(effectiveUrl);
+
+  useEffect(() => {
+    let active = true;
+    void fetchAutoRegisteredBridge(API_URL).then((info) => {
+      if (active) setAutoBridge(info);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -83,7 +97,7 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const handleTestConnection = async () => {
-    const targetUrl = resolveEffectiveBridgeUrl(draftUrl);
+    const targetUrl = resolveEffectiveBridgeUrl(draftUrl) || autoBridge?.bridgeUrl || "";
     if (!targetUrl) {
       setTestResult({
         ok: false,
@@ -94,7 +108,7 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
         liveViewPath: "/liveview.jpg",
         capturePath: "/capture",
         bridgeVersion: null,
-        error: "Masukkan URL DSLR Bridge terlebih dahulu (contoh: http://192.168.1.50:4123).",
+        error: "Belum ada laptop DSLR Bridge aktif. Jalankan start-dslr-bridge.bat di laptop atau isi URL manual.",
       });
       return;
     }
@@ -214,12 +228,25 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
 
           {/* DSLR Bridge URL */}
           <div className="space-y-2 rounded-2xl bg-[#F8F9FA] border border-gray-200 p-3.5">
+            {autoBridge?.active && !draftUrl.trim() && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs font-bold text-emerald-900 flex items-center gap-2">
+                <span className="material-symbols-outlined text-base shrink-0">
+                  wifi_tethering
+                </span>
+                <div className="min-w-0">
+                  <div>Auto-Connect Laptop Aktif</div>
+                  <div className="text-[11px] font-mono font-semibold truncate opacity-80">
+                    {autoBridge.cameraName || autoBridge.driver || "DSLR Bridge"} · {autoBridge.bridgeUrl}
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="dslr-bridge-url-input"
                 className="text-xs font-black uppercase tracking-wider text-black/80"
               >
-                Alamat DSLR Bridge (Laptop)
+                Alamat Manual DSLR Bridge (Opsional)
               </label>
               {envBridgeUrl && !draftUrl.trim() && (
                 <span className="text-[10px] font-bold text-[#0038FF] bg-[#0038FF]/10 px-2 py-0.5 rounded-full">
@@ -233,7 +260,9 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
                 type="url"
                 value={draftUrl}
                 onChange={(e) => setDraftUrl(e.target.value)}
-                placeholder={envBridgeUrl || "http://192.168.1.50:4123"}
+                placeholder={
+                  autoBridge?.bridgeUrl || envBridgeUrl || "Kosongkan untuk Auto-Connect"
+                }
                 className="flex-1 min-w-0 rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-xs font-mono font-bold text-black focus:outline-none focus:border-[#0038FF]"
               />
               <button
@@ -246,7 +275,7 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
               </button>
             </div>
             <p className="text-[11px] font-medium text-black/55 leading-relaxed">
-              Kosongkan jika ingin memakai kamera bawaan iPad saja. Isi IP lokal laptop saat DSLR Bridge aktif.
+              Biarkan kosong — saat <strong>start-dslr-bridge.bat</strong> dijalankan di laptop, iPad otomatis terhubung tanpa perlu copas link.
             </p>
 
             {mixedContentWarning && (

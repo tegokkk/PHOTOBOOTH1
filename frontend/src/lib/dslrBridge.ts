@@ -26,7 +26,16 @@ export interface DslrCaptureResponse {
   cameraName?: string;
 }
 
+export interface AutoRegisteredBridge {
+  active: boolean;
+  bridgeUrl: string;
+  driver: string | null;
+  cameraName: string | null;
+  updatedAt: string | null;
+}
+
 const DEFAULT_HEALTH_TIMEOUT_MS = 2500;
+const DEFAULT_DISCOVERY_TIMEOUT_MS = 2500;
 const DEFAULT_CAPTURE_TIMEOUT_MS = 20000;
 
 export function getEnvDslrBridgeUrl(): string {
@@ -348,4 +357,40 @@ export function shouldProbeDslrBridge(mode: CameraMode, effectiveBridgeUrl: stri
   if (mode === "browser") return false;
   if (mode === "dslr") return true;
   return Boolean(normalizeBridgeUrl(effectiveBridgeUrl));
+}
+
+export async function fetchAutoRegisteredBridge(
+  apiBaseUrl = "",
+  timeoutMs = DEFAULT_DISCOVERY_TIMEOUT_MS
+): Promise<AutoRegisteredBridge> {
+  const base = (apiBaseUrl || "").replace(/\/+$/, "");
+  const endpoint = `${base}/api/bridge/current`;
+  try {
+    const res = await fetchWithTimeout(
+      endpoint,
+      {
+        method: "GET",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      },
+      timeoutMs
+    );
+    if (!res.ok) {
+      return { active: false, bridgeUrl: "", driver: null, cameraName: null, updatedAt: null };
+    }
+    const data = await res.json().catch(() => null);
+    const normalized = data?.active && data?.bridgeUrl ? normalizeBridgeUrl(data.bridgeUrl) : "";
+    if (!normalized) {
+      return { active: false, bridgeUrl: "", driver: null, cameraName: null, updatedAt: null };
+    }
+    return {
+      active: true,
+      bridgeUrl: normalized,
+      driver: typeof data.driver === "string" ? data.driver : null,
+      cameraName: typeof data.cameraName === "string" ? data.cameraName : null,
+      updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : null,
+    };
+  } catch {
+    return { active: false, bridgeUrl: "", driver: null, cameraName: null, updatedAt: null };
+  }
 }

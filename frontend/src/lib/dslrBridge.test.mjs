@@ -109,3 +109,34 @@ test("captureDslrPhoto supports JSON imageDataUrl and raw binary image responses
   const binResult = await binaryMod.captureDslrPhoto("http://192.168.1.50:4123");
   assert.equal(binResult.dataUrl, "data:image/jpeg;base64,/9j/2Q==");
 });
+
+test("fetchAutoRegisteredBridge returns active URL when registered and safely returns inactive when offline", async () => {
+  const activeMod = loadDslrBridge({
+    fetchImpl: async () =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          active: true,
+          bridgeUrl: "https://demo-booth.trycloudflare.com/",
+          driver: "digicamcontrol",
+          cameraName: "Canon EOS 700D",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      ),
+  });
+
+  const found = await activeMod.fetchAutoRegisteredBridge("https://photobooth1-swart.vercel.app");
+  assert.equal(found.active, true);
+  assert.equal(found.bridgeUrl, "https://demo-booth.trycloudflare.com");
+  assert.equal(found.cameraName, "Canon EOS 700D");
+
+  const offlineMod = loadDslrBridge({
+    fetchImpl: async () => {
+      throw new Error("Network down");
+    },
+  });
+
+  const inactive = await offlineMod.fetchAutoRegisteredBridge("https://photobooth1-swart.vercel.app");
+  assert.equal(inactive.active, false);
+  assert.equal(inactive.bridgeUrl, "");
+});

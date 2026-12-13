@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCamera } from "@/hooks/useCamera";
 import { useAppStore } from "@/store/useAppStore";
+import { API_URL } from "@/lib/api";
 import {
   buildLiveViewUrl,
   captureDslrPhoto,
   checkDslrBridgeHealth,
+  fetchAutoRegisteredBridge,
   mirrorImageDataUrl,
   resolveEffectiveBridgeUrl,
-  shouldProbeDslrBridge,
   type DslrBridgeHealth,
   type LiveViewMode,
 } from "@/lib/dslrBridge";
@@ -32,15 +33,16 @@ export function useBoothCamera() {
   } = useAppStore();
 
   const browserCamera = useCamera();
-  const effectiveBridgeUrl = resolveEffectiveBridgeUrl(dslrBridgeUrl);
+  const manualBridgeUrl = resolveEffectiveBridgeUrl(dslrBridgeUrl);
 
-  // Immediately start in browser mode unless DSLR bridge should be probed.
-  const initialShouldProbe = shouldProbeDslrBridge(cameraMode, effectiveBridgeUrl);
+  // Start in browser mode immediately when forced to browser; otherwise wait for quick auto-check.
+  const startInBrowser = cameraMode === "browser";
   const [activeEngine, setActiveEngine] = useState<ActiveCameraEngine>(
-    initialShouldProbe ? "dslr" : "browser"
+    startInBrowser ? "browser" : "dslr"
   );
+  const [resolvedBridgeUrl, setResolvedBridgeUrl] = useState<string>(manualBridgeUrl);
   const [dslrReady, setDslrReady] = useState<boolean | null>(
-    initialShouldProbe ? null : false
+    startInBrowser ? false : null
   );
   const [dslrError, setDslrError] = useState<string | null>(null);
   const [dslrHealth, setDslrHealth] = useState<DslrBridgeHealth | null>(null);
@@ -59,6 +61,7 @@ export function useBoothCamera() {
   const activateBrowserEngine = useCallback(
     (notice: string | null = null) => {
       setActiveEngine("browser");
+      setResolvedBridgeUrl("");
       setDslrReady(false);
       setDslrError(null);
       setLiveViewUrl("");
@@ -73,13 +76,12 @@ export function useBoothCamera() {
     forcedBrowserFallbackRef.current = false;
     isPausedLiveViewRef.current = false;
 
-    const shouldProbe = shouldProbeDslrBridge(cameraMode, effectiveBridgeUrl);
-    if (!shouldProbe) {
+    if (cameraMode === "browser") {
       activateBrowserEngine(null);
       return;
     }
 
-    // Stop any running webcam stream while probing DSLR bridge
+    // Stop any running webcam stream while checking for DSLR bridge
     stopBrowserCamera();
     setActiveEngine("dslr");
     setDslrReady(null);
@@ -87,32 +89,47 @@ export function useBoothCamera() {
     setFallbackNotice(null);
     setLiveViewError(false);
 
-    if (!effectiveBridgeUrl) {
+    // 1. Prefer manual/env URL if explicitly set; otherwise auto-discover from server registry.
+    let targetBridgeUrl = manualBridgeUrl;
+    let isAutoDiscovered = false;
+
+    if (!targetBridgeUrl) {
+      const discovered = await fetchAutoRegisteredBridge(API_URL);
+      if (currentProbeId !== probeIdRef.current) return;
+      if (discovered.active && discovered.bridgeUrl) {
+        targetBridgeUrl = discovered.bridgeUrl;
+        isAutoDiscovered = true;
+      }
+    }
+
+    // No manual URL and no active laptop bridge registered: silently use iPad/device camera!
+    if (!targetBridgeUrl) {
       if (cameraMode === "auto") {
         activateBrowserEngine(null);
         return;
       }
       setDslrReady(false);
       setDslrError(
-        "URL DSLR Bridge belum diatur. Buka Pengaturan Kamera di layar awal atau pakai kamera perangkat."
+        "Belum ada laptop DSLR Bridge yang aktif. Jalankan start-dslr-bridge.bat di laptop atau pakai kamera perangkat."
       );
       return;
     }
 
-    const health = await checkDslrBridgeHealth(effectiveBridgeUrl);
+    const health = await checkDslrBridgeHealth(targetBridgeUrl);
     if (currentProbeId !== probeIdRef.current) return;
 
     setDslrHealth(health);
 
     if (health.ok && health.connected) {
       setActiveEngine("dslr");
+      setResolvedBridgeUrl(targetBridgeUrl);
       setDslrReady(true);
       setDslrError(null);
       setLiveViewError(false);
       if (health.liveViewSupported) {
         setLiveViewUrl(
           buildLiveViewUrl(
-            effectiveBridgeUrl,
+            targetBridgeUrl,
             health.liveViewMode,
             health.liveViewPath,
             Date.now()
@@ -124,21 +141,24 @@ export function useBoothCamera() {
       return;
     }
 
-    // In auto mode, seamlessly fall back to the device/iPad camera so booth never stops.
+    // In auto mode, seamlessly fall back to the device/iPad camera so the booth never stops.
     if (cameraMode === "auto") {
       activateBrowserEngine(
-        "DSLR Bridge tidak terdeteksi — otomatis menggunakan kamera perangkat."
+        isAutoDiscovered
+          ? null
+          : "DSLR Bridge tidak terdeteksi — otomatis menggunakan kamera perangkat."
       );
       return;
     }
 
     // In forced DSLR mode, keep error visible with retry + emergency fallback to iPad camera.
     setActiveEngine("dslr");
+    setResolvedBridgeUrl(targetBridgeUrl);
     setDslrReady(false);
     setDslrError(
       health.error || "Kamera DSLR belum terhubung ke laptop bridge."
     );
-  }, [cameraMode, effectiveBridgeUrl, activateBrowserEngine, stopBrowserCamera]);
+  }, [cameraMode, manualBridgeUrl, activateBrowserEngine, stopBrowserCamera]);
 
   const switchToBrowserFallback = useCallback(() => {
     forcedBrowserFallbackRef.current = true;
@@ -167,7 +187,7 @@ export function useBoothCamera() {
     if (
       activeEngine !== "dslr" ||
       !dslrReady ||
-      !effectiveBridgeUrl ||
+      !resolvedBridgeUrl ||
       !dslrHealth?.liveViewSupported
     ) {
       return;
@@ -196,7 +216,7 @@ export function useBoothCamera() {
       }
 
       snapshotInFlightRef.current = true;
-      const nextUrl = buildLiveViewUrl(effectiveBridgeUrl, "snapshot", path, Date.now());
+      const nextUrl = buildLiveViewUrl(resolvedBridgeUrl, "snapshot", path, Date.now());
       const loader = new Image();
       loader.onload = () => {
         snapshotInFlightRef.current = false;
@@ -223,7 +243,7 @@ export function useBoothCamera() {
       snapshotInFlightRef.current = false;
       if (timerId) clearTimeout(timerId);
     };
-  }, [activeEngine, dslrReady, effectiveBridgeUrl, dslrHealth]);
+  }, [activeEngine, dslrReady, resolvedBridgeUrl, dslrHealth]);
 
   const capturePhoto = useCallback(
     async (options?: { slotIndex?: number; totalSlots?: number }): Promise<CapturePhotoResult | null> => {
@@ -236,14 +256,14 @@ export function useBoothCamera() {
         };
       }
 
-      if (!effectiveBridgeUrl) {
-        throw new Error("URL DSLR Bridge belum diatur.");
+      if (!resolvedBridgeUrl) {
+        throw new Error("DSLR Bridge belum terhubung.");
       }
 
       isPausedLiveViewRef.current = true;
       try {
         const result = await captureDslrPhoto(
-          effectiveBridgeUrl,
+          resolvedBridgeUrl,
           {
             slotIndex: options?.slotIndex,
             totalSlots: options?.totalSlots,
@@ -264,7 +284,7 @@ export function useBoothCamera() {
     [
       activeEngine,
       browserCamera,
-      effectiveBridgeUrl,
+      resolvedBridgeUrl,
       dslrHealth?.capturePath,
       dslrMirrorCapture,
     ]
