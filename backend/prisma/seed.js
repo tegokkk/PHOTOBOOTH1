@@ -497,6 +497,80 @@ const MOCK_FRAMES = [
       { x: 0.0508, y: 0.6953, width: 0.3984, height: 0.168 },
       { x: 0.5508, y: 0.6953, width: 0.3984, height: 0.168 }
     ]
+  },
+  {
+    name: 'Strawberry Shortcake',
+    category: 'Cute',
+    imageUrl: '/frames/Strawberry Shortcake.png',
+    previewImageUrl: '/frames/Strawberry Shortcake-preview.webp',
+    masterImageUrl: '/frames/Strawberry Shortcake.png',
+    width: 4800,
+    height: 7200,
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0583, y: 0.095, width: 0.395, height: 0.1972 },
+      { x: 0.5325, y: 0.095, width: 0.395, height: 0.1972 },
+      { x: 0.0583, y: 0.3633, width: 0.395, height: 0.1978 },
+      { x: 0.5325, y: 0.3633, width: 0.395, height: 0.1972 },
+      { x: 0.0583, y: 0.6322, width: 0.3958, height: 0.1978 },
+      { x: 0.5325, y: 0.6322, width: 0.395, height: 0.1978 }
+    ]
+  },
+  {
+    name: 'Pointer Vintage Postage',
+    category: 'Vintage',
+    imageUrl: '/frames/Pointer Vintage Postage.png',
+    previewImageUrl: '/frames/Pointer Vintage Postage-preview.webp',
+    masterImageUrl: '/frames/Pointer Vintage Postage.png',
+    width: 4800,
+    height: 7200,
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0767, y: 0.0972, width: 0.3425, height: 0.1683 },
+      { x: 0.5792, y: 0.0972, width: 0.3425, height: 0.1683 },
+      { x: 0.0767, y: 0.3094, width: 0.3425, height: 0.1683 },
+      { x: 0.5792, y: 0.3094, width: 0.3425, height: 0.1683 },
+      { x: 0.0767, y: 0.5217, width: 0.3425, height: 0.1689 },
+      { x: 0.5792, y: 0.5217, width: 0.3425, height: 0.1689 },
+      { x: 0.0767, y: 0.7344, width: 0.3425, height: 0.1683 },
+      { x: 0.5792, y: 0.7344, width: 0.3425, height: 0.1683 }
+    ]
+  },
+  {
+    name: 'Pointer Tomato Gingham',
+    category: 'Cute',
+    imageUrl: '/frames/Pointer Tomato Gingham.png',
+    previewImageUrl: '/frames/Pointer Tomato Gingham-preview.webp',
+    masterImageUrl: '/frames/Pointer Tomato Gingham.png',
+    width: 4800,
+    height: 7200,
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.0475, y: 0.0289, width: 0.4225, height: 0.19 },
+      { x: 0.5275, y: 0.0289, width: 0.4225, height: 0.19 },
+      { x: 0.0475, y: 0.2356, width: 0.425, height: 0.1944 },
+      { x: 0.5283, y: 0.2356, width: 0.4242, height: 0.1944 },
+      { x: 0.0508, y: 0.4428, width: 0.4217, height: 0.1878 },
+      { x: 0.5317, y: 0.4428, width: 0.4217, height: 0.1878 },
+      { x: 0.0683, y: 0.6694, width: 0.3717, height: 0.1706 },
+      { x: 0.5583, y: 0.6694, width: 0.3717, height: 0.1706 }
+    ]
+  },
+  {
+    name: 'Pointer Retro Paint',
+    category: 'Creative',
+    imageUrl: '/frames/Pointer Retro Paint.png',
+    previewImageUrl: '/frames/Pointer Retro Paint-preview.webp',
+    masterImageUrl: '/frames/Pointer Retro Paint.png',
+    width: 4800,
+    height: 7200,
+    cssPlaceholder: 'bg-transparent',
+    slots: [
+      { x: 0.04, y: 0.2333, width: 0.4442, height: 0.2339 },
+      { x: 0.54, y: 0.2333, width: 0.445, height: 0.2339 },
+      { x: 0.04, y: 0.6144, width: 0.4442, height: 0.2339 },
+      { x: 0.54, y: 0.6144, width: 0.445, height: 0.2339 }
+    ]
   }
 ];
 
@@ -516,6 +590,8 @@ async function main() {
           imageUrl: frame.imageUrl,
           previewImageUrl: frame.previewImageUrl,
           masterImageUrl: frame.masterImageUrl,
+          ...(frame.width ? { width: frame.width } : {}),
+          ...(frame.height ? { height: frame.height } : {}),
           cssPlaceholder: frame.cssPlaceholder,
           isActive: true,
           deletedAt: null,
@@ -530,6 +606,8 @@ async function main() {
           imageUrl: frame.imageUrl,
           previewImageUrl: frame.previewImageUrl,
           masterImageUrl: frame.masterImageUrl,
+          ...(frame.width ? { width: frame.width } : {}),
+          ...(frame.height ? { height: frame.height } : {}),
           cssPlaceholder: frame.cssPlaceholder,
           isActive: true,
           deletedAt: null,

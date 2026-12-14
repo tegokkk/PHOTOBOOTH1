@@ -40,7 +40,7 @@
 4. [Arsitektur & Alur Sistem](#arsitektur--alur-sistem)
 5. [Struktur Repositori](#struktur-repositori)
 6. [Skema Database & Referensi API](#skema-database--referensi-api)
-7. [Katalog Frame (24 Aktif)](#katalog-frame-24-aktif)
+7. [Katalog Frame (28 Aktif)](#katalog-frame-28-aktif)
 8. [Panduan Menambah Frame Baru](#panduan-menambah-frame-baru)
 9. [Instalasi & Menjalankan Lokal](#instalasi--menjalankan-lokal)
 10. [Variabel Lingkungan](#variabel-lingkungan)
@@ -102,7 +102,7 @@ Seluruh sistem dijalankan sebagai **1 proyek terpadu di Vercel** (`Root Director
     </tr>
     <tr>
       <td><strong>Katalog Frame Interaktif</strong></td>
-      <td><strong>24 frame aktif</strong> lintas kategori (<code>Aesthetic</code>, <code>Basic</code>, <code>Creative</code>, <code>Cute</code>, <code>Event</code>, <code>Party</code>, <code>Vintage</code>) dengan pratinjau penuh dan indikator jumlah slot pose (1–8 foto).</td>
+      <td><strong>28 frame aktif</strong> lintas kategori (<code>Aesthetic</code>, <code>Basic</code>, <code>Creative</code>, <code>Cute</code>, <code>Event</code>, <code>Party</code>, <code>Vintage</code>) dengan pratinjau penuh dan indikator jumlah slot pose (1–8 foto).</td>
     </tr>
     <tr>
       <td><strong>Kamera Kiosk &amp; DSLR Bridge Auto-Connect</strong></td>
@@ -135,7 +135,7 @@ Seluruh sistem dijalankan sebagai **1 proyek terpadu di Vercel** (`Root Director
 
 ```mermaid
 flowchart TD
-    A["1. Landing Screen (Token/PIN Kasir)"] --> B["2. Pilih Frame (24 Katalog · Timer 6 Menit Aktif)"]
+    A["1. Landing Screen (Token/PIN Kasir)"] --> B["2. Pilih Frame (28 Katalog · Timer 6 Menit Aktif)"]
     B --> C["3. Kamera Kiosk (Countdown & Live Slot Overlay)"]
     C --> D{"Semua Slot Selesai?"}
     D -- Belum --> C
@@ -321,7 +321,7 @@ PHOTOBOOTH/
 
 ---
 
-## Katalog Frame (24 Aktif)
+## Katalog Frame (28 Aktif)
 
 Seluruh frame aktif tersimpan di Supabase dengan aset master PNG + preview WebP di `frontend/public/frames/`:
 
@@ -336,6 +336,10 @@ Seluruh frame aktif tersimpan di Supabase dengan aset master PNG + preview WebP 
   </thead>
   <tbody>
     <tr><td><code>Tanpa Frame</code></td><td>Basic</td><td align="center">1</td><td>Polos (Native Kamera)</td></tr>
+    <tr><td><code>Strawberry Shortcake</code></td><td>Cute</td><td align="center">6</td><td><code>4800 × 7200</code> (4R)</td></tr>
+    <tr><td><code>Pointer Vintage Postage</code></td><td>Vintage</td><td align="center">8</td><td><code>4800 × 7200</code> (4R)</td></tr>
+    <tr><td><code>Pointer Tomato Gingham</code></td><td>Cute</td><td align="center">8</td><td><code>4800 × 7200</code> (4R)</td></tr>
+    <tr><td><code>Pointer Retro Paint</code></td><td>Creative</td><td align="center">4</td><td><code>4800 × 7200</code> (4R)</td></tr>
     <tr><td><code>Retro Teal Checker</code></td><td>Vintage</td><td align="center">8</td><td><code>4800 × 7200</code> (4R)</td></tr>
     <tr><td><code>Movie Ticket Pointer</code></td><td>Vintage</td><td align="center">8</td><td><code>4800 × 7200</code> (4R)</td></tr>
     <tr><td><code>Newspaper Collage</code></td><td>Aesthetic</td><td align="center">6</td><td><code>4167 × 6250</code> (4R)</td></tr>
@@ -514,7 +518,7 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
     <tr><td><code>https://photobooth1-swart.vercel.app/</code></td><td>Halaman utama kiosk Pointer Photobooth</td></tr>
     <tr><td><code>https://photobooth1-swart.vercel.app/api/health</code></td><td><code>200 OK</code> &mdash; <code>{"status": "ok"}</code></td></tr>
     <tr><td><code>https://photobooth1-swart.vercel.app/api/ready</code></td><td><code>200 OK</code> &mdash; <code>{"status": "ready"}</code> (koneksi Supabase aktif)</td></tr>
-    <tr><td><code>https://photobooth1-swart.vercel.app/api/frames</code></td><td><code>200 OK</code> &mdash; daftar 24 katalog frame aktif</td></tr>
+    <tr><td><code>https://photobooth1-swart.vercel.app/api/frames</code></td><td><code>200 OK</code> &mdash; daftar 28 katalog frame aktif</td></tr>
   </tbody>
 </table>
 
@@ -623,6 +627,12 @@ Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.m
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>15 Des 2026</strong></td>
+      <td>
+        Penambahan <strong>4 frame baru HD 4R (<code>4800 × 7200</code>)</strong> — total <strong>28 frame aktif</strong>: <code>Strawberry Shortcake</code> (6 slot, Cute), <code>Pointer Vintage Postage</code> (8 slot, Vintage), <code>Pointer Tomato Gingham</code> (8 slot, Cute), dan <code>Pointer Retro Paint</code> (4 slot, Creative, dikonversi presisi ke rasio 4R <code>2:3</code>).
+      </td>
+    </tr>
     <tr>
       <td><strong>13 Des 2026</strong></td>
       <td>
