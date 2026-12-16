@@ -97,8 +97,20 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const handleTestConnection = async () => {
-    const targetUrl = resolveEffectiveBridgeUrl(draftUrl) || autoBridge?.bridgeUrl || "";
+    setIsTesting(true);
+    setTestResult(null);
+
+    let targetUrl = resolveEffectiveBridgeUrl(draftUrl);
     if (!targetUrl) {
+      const latestAuto = await fetchAutoRegisteredBridge(API_URL);
+      setAutoBridge(latestAuto);
+      if (latestAuto.active && latestAuto.bridgeUrl) {
+        targetUrl = latestAuto.bridgeUrl;
+      }
+    }
+
+    if (!targetUrl) {
+      setIsTesting(false);
       setTestResult({
         ok: false,
         connected: false,
@@ -116,9 +128,7 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    setIsTesting(true);
-    setTestResult(null);
-    const result = await checkDslrBridgeHealth(targetUrl, 4000);
+    const result = await checkDslrBridgeHealth(targetUrl, 5000);
     setTestResult(result);
     setIsTesting(false);
   };
