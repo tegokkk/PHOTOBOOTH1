@@ -604,20 +604,43 @@ if (-not $doc.PrinterSettings.IsValid) {
   throw ("Printer tidak ditemukan atau tidak valid: " + $doc.PrinterSettings.PrinterName)
 }
 $doc.PrinterSettings.Copies = [int16][Math]::Max(1, [Math]::Min(10, $Copies))
+$doc.PrinterSettings.DefaultPageSettings.Landscape = $false
+$doc.PrinterSettings.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
 $doc.DefaultPageSettings.Landscape = $false
 $doc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
+$currentPaper = $doc.DefaultPageSettings.PaperSize
 $paper4R = $null
-foreach ($ps in $doc.PrinterSettings.PaperSizes) {
-  if (($ps.Width -ge 390 -and $ps.Width -le 415 -and $ps.Height -ge 590 -and $ps.Height -le 615) -or ($ps.PaperName -match '4x6|4R|10x15|102x152')) {
-    $paper4R = $ps
-    break
+if ($null -ne $currentPaper -and $currentPaper.Width -ge 380 -and $currentPaper.Width -le 430 -and $currentPaper.Height -ge 560 -and $currentPaper.Height -le 630) {
+  # Respect user's configured photo paper size in Printing Preferences (e.g. 4R 10x15cm, A6 105x148mm, or 100x148mm)
+  $paper4R = $currentPaper
+}
+if ($null -eq $paper4R) {
+  foreach ($ps in $doc.PrinterSettings.PaperSizes) {
+    if ($ps.Width -ge 390 -and $ps.Width -le 415 -and $ps.Height -ge 590 -and $ps.Height -le 615) {
+      $paper4R = $ps
+      break
+    }
   }
 }
-if ($null -ne $paper4R) {
-  $doc.DefaultPageSettings.PaperSize = $paper4R
-} else {
-  $doc.DefaultPageSettings.PaperSize = New-Object System.Drawing.Printing.PaperSize('4R', 400, 600)
+if ($null -eq $paper4R) {
+  foreach ($ps in $doc.PrinterSettings.PaperSizes) {
+    if ($ps.PaperName -match '4\s*x\s*6|4R|10\s*x\s*15|102\s*x\s*152|100\s*x\s*150') {
+      $paper4R = $ps
+      break
+    }
+  }
 }
+if ($null -eq $paper4R) {
+  $paper4R = New-Object System.Drawing.Printing.PaperSize('4R', 400, 600)
+}
+$doc.PrinterSettings.DefaultPageSettings.PaperSize = $paper4R
+$doc.DefaultPageSettings.PaperSize = $paper4R
+$doc.add_QueryPageSettings({
+  param($sender, $qe)
+  $qe.PageSettings.Landscape = $false
+  $qe.PageSettings.PaperSize = $paper4R
+  $qe.PageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
+})
 $img = [System.Drawing.Image]::FromFile($FilePath)
 try {
   $doc.add_PrintPage({
@@ -626,8 +649,8 @@ try {
     $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
     $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-    # Use PrintableArea so non-borderless printers (e.g. Epson L3210 with HardMargin ~3mm)
-    # never clip edges, while borderless 4R printers (HardMargin = 0) still fill 100% edge-to-edge.
+    # Use PrintableArea so non-borderless printers (HardMargin ~3mm) never clip edges,
+    # while borderless 4R printers/drivers (HardMargin = 0) fill 100% edge-to-edge.
     $area = $e.PageSettings.PrintableArea
     $availW = [double]$area.Width
     $availH = [double]$area.Height
@@ -644,6 +667,7 @@ try {
     $drawX = [double]$area.X + (($availW - $drawW) / 2.0)
     $drawY = [double]$area.Y + (($availH - $drawH) / 2.0)
 
+    Write-Output ("PAGE_INFO: Paper=" + $e.PageSettings.PaperSize.PaperName + " Bounds=" + $e.PageBounds + " Printable=" + $area + " Draw=" + [Math]::Round($drawX,1) + "," + [Math]::Round($drawY,1) + "," + [Math]::Round($drawW,1) + "x" + [Math]::Round($drawH,1))
     $destRect = New-Object System.Drawing.RectangleF([single]$drawX, [single]$drawY, [single]$drawW, [single]$drawH)
     $e.Graphics.DrawImage($img, $destRect)
     $e.HasMorePages = $false
@@ -679,6 +703,10 @@ try {
     );
     if (stderr && stderr.trim()) {
       console.warn("[Print stderr]", stderr.trim());
+    }
+    const pageInfo = stdout.match(/PAGE_INFO:(.+)/);
+    if (pageInfo) {
+      console.log("[Print]", pageInfo[1].trim());
     }
     const match = stdout.match(/PRINTED:(.+)/);
     return match ? match[1].trim() : printerName || "Printer Default Windows";
