@@ -9,16 +9,19 @@ Website Pointer Booth mendukung **semua kombinasi setup** secara otomatis lewat 
 
 ---
 
-## Alur Harian Operator (Super Simpel)
+## Alur Harian Operator (Pilih 1 dari 2 Launcher di Laptop)
 
-1. Sambungkan **Kamera Canon (EOS R100 / R50 / R-Series / DSLR)** ke laptop via kabel USB:
-   - Buka **Canon EOS Utility 3** → klik **Remote Shooting** → klik **Live View shoot.** *(biarkan jendela Remote Live View terbuka, jangan di-minimize)*.
-   - *(Untuk kamera Nikon/Sony/Canon lama yang memakai digiCamControl, buka digiCamControl → aktifkan Webserver & Live View).*
-   - Sambungkan **Printer Foto 4R** ke USB dan jadikan *Default Printer* di Windows.
-2. Di **Windows File Explorer**, masuk ke folder project lalu klik 2x **`start-dslr-bridge.bat`**.
-3. Pilih **`1` (Canon EOS Utility 3)** untuk kamera & **`1`** untuk printer → tunggu 3–5 detik sampai muncul:
-   `SIAP DIPAKAI! iPad OTOMATIS TERHUBUNG KE LAPTOP BOOTH`
-4. Di **iPad**, cukup buka `https://photobooth1-swart.vercel.app` seperti biasa!
+### A. Mode LAN Lokal — **PALING DIREKOMENDASIKAN (20–25 FPS, Tanpa Delay!)**
+Ideal untuk acara dengan **Canon EOS R100 + Printer USB EPSON L3210 + iPad** pada Wi-Fi lokal yang sama (video Live View tidak memutar ke tunnel luar negeri, langsung lewat Wi-Fi 30 cm!):
+1. Sambungkan **Canon EOS R100** (buka **Canon EOS Utility 3** → *Remote Shooting* → *Live View shoot.*) dan **Printer USB** (*Default Printer* Windows) ke laptop.
+2. Di **Windows File Explorer**, klik 2x **`start-booth-local.bat`** → tekan Enter (`1` Canon EOS Utility 3) → tekan Enter (`1` Printer Default Windows).
+3. Di **Safari iPad**, buka alamat LAN yang tampil di layar laptop (misalnya **`http://192.168.18.12:3000`**).
+4. Live View langsung **20–25 FPS mulus tanpa delay**, foto 24 MP asli R100, Auto-Print 4R ke EPSON USB otomatis, dan QR Download tetap upload ke cloud!
+
+### B. Mode Vercel + Tunnel (`start-dslr-bridge.bat`)
+Jika tetap ingin membuka alamat `https://photobooth1-swart.vercel.app` di iPad:
+1. Buka **Canon EOS Utility 3** → *Remote Shooting* → *Live View shoot.*.
+2. Klik 2x **`start-dslr-bridge.bat`** → pilih kamera & printer → buka `https://photobooth1-swart.vercel.app` di iPad.
    - Layar kamera otomatis menampilkan *Live View* & jepret DSLR.
    - Dialog **Pratinjau & Cetak** otomatis menampilkan badge hijau **Auto-Print Laptop Aktif** — klik **Cetak 4R** langsung tercetak di printer laptop tanpa popup!
    - Setiap cetakan juga otomatis diarsipkan di folder `prints/` di laptop sebagai cadangan.

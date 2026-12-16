@@ -238,8 +238,9 @@ PHOTOBOOTH/
 ├── expo-poster/                        # Poster promosi, X-banner, & materi Coming Soon
 ├── FRAME/                              # Arsip file master & sumber desain (.figcraft / PNG)
 ├── proposal_ti_expo_2026/              # Berkas proposal & dokumentasi event TI Expo 2026
-├── scripts/                            # DSLR bridge server/launcher, utilitas backup, validasi rilis, & generator proposal
-├── start-dslr-bridge.bat               # Launcher klik-2x Auto-Connect DSLR Bridge untuk laptop Windows
+├── scripts/                            # Booth local/bridge launcher, EOS Utility helper, backup, & validasi rilis
+├── start-booth-local.bat               # Launcher klik-2x Mode LAN Lokal (Web + DSLR + Auto-Print USB — 20–25 FPS tanpa delay!)
+├── start-dslr-bridge.bat               # Launcher klik-2x Auto-Connect DSLR Bridge + HTTPS tunnel untuk Vercel
 ├── ARCHITECTURE.md                     # Catatan arsitektur & panduan teknis mendalam
 ├── PHOTOBOOTH_USAHA_PLAN.md            # Rencana operasional & komersialisasi
 └── README.md
@@ -529,11 +530,12 @@ Semua variabel lingkungan dikonfigurasi di `frontend/.env` (lokal) atau **Vercel
 Setup profesional untuk menggunakan **iPad sebagai layar sentuh pelanggan**, **DSLR sebagai kamera utama**, dan **Laptop sebagai jembatan USB terpadu** ke **DSLR + Printer 4R** — **tanpa perlu menyalin link ke iPad dan tetap 100% bisa dipakai tanpa DSLR/Laptop**:
 
 - **Tanpa Laptop (Default):** Langsung buka web di iPad → kamera memakai kamera bawaan iPad dan cetak memakai dialog browser/AirPrint seperti biasa.
-- **Dengan Laptop Unified Bridge (Auto-Connect DSLR + Auto-Print 4R):**
-  1. Sambungkan kamera Canon (buka **Canon EOS Utility 3** → *Remote Shooting* → *Live View shoot.*) atau kamera lain (buka **digiCamControl** + aktifkan *Webserver* & *Live View*), serta Printer 4R USB (*Default Printer* Windows) ke laptop.
-  2. Klik 2x **`start-dslr-bridge.bat`** dari Windows File Explorer pada laptop lalu pilih mode kamera (`1` Canon EOS Utility 3 / `2` digiCamControl / `3` Simulasi / `4` Tanpa DSLR khusus Printer) dan mode printer (`1` Printer Default Windows / `2` Simulasi Print ke folder `prints/`).
-  3. Launcher otomatis membuka HTTPS Tunnel (Cloudflare) dan mendaftarkannya ke `/api/bridge/register`.
-  4. Buka web di **iPad** seperti biasa → kamera otomatis memakai DSLR dan tombol **Cetak 4R** langsung mencetak otomatis ke printer USB di laptop tanpa popup (0x copas link, lengkap dengan arsip lokal di `prints/` dan proteksi duplikat `jobId`).
+- **Mode LAN Lokal (Direkomendasikan — 20–25 FPS Tanpa Delay!):**
+  1. Sambungkan kamera Canon (buka **Canon EOS Utility 3** → *Remote Shooting* → *Live View shoot.*) dan Printer 4R USB (*Default Printer* Windows) ke laptop.
+  2. Klik 2x **`start-booth-local.bat`** dari Windows File Explorer pada laptop (`1` → `1`).
+  3. Buka alamat LAN yang tampil (misalnya `http://192.168.x.x:3000`) di Safari **iPad** → Live View langsung 20–25 FPS mulus lewat Wi-Fi lokal, foto asli DSLR, Auto-Print USB otomatis, dan QR tetap tersimpan ke cloud.
+- **Mode Vercel + Tunnel (`start-dslr-bridge.bat`):**
+  1. Klik 2x **`start-dslr-bridge.bat`** di laptop → buka `https://photobooth1-swart.vercel.app` di iPad (Auto-Connect tanpa copas link).
 - **Pengaturan Operator (Opsional):** Di layar awal, klik **Mulai Sesi Foto** → masukkan PIN operator → klik **Pengaturan Kamera & DSLR Bridge** untuk memaksa mode kamera, tes koneksi, atau mengatur opsi *mirror*.
 
 Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.md).
@@ -574,7 +576,8 @@ Panduan lengkap tersedia di [docs/DSLR_BRIDGE_SETUP.md](docs/DSLR_BRIDGE_SETUP.m
     <tr><td><code>frontend/</code></td><td><code>npm run lint</code></td><td>Memeriksa standar kode dengan ESLint</td></tr>
     <tr><td><code>frontend/</code></td><td><code>npx prisma db push</code></td><td>Sinkronisasi skema Prisma ke Supabase (pakai port <code>5432</code>)</td></tr>
     <tr><td><code>frontend/</code></td><td><code>node --test src/lib/dslrBridge.test.mjs src/store/useAppStore.test.mjs src/lib/print4R.test.mjs</code></td><td>Menjalankan automated test DSLR bridge, alur sesi/retake, &amp; geometri cetak 4R</td></tr>
-    <tr><td><code>root/</code></td><td><code>start-dslr-bridge.bat</code></td><td>Menjalankan launcher Auto-Connect DSLR Bridge + HTTPS tunnel di laptop Windows</td></tr>
+    <tr><td><code>root/</code></td><td><code>start-booth-local.bat</code></td><td>Menjalankan Web + DSLR + Auto-Print USB di Wi-Fi lokal (20–25 FPS tanpa delay)</td></tr>
+    <tr><td><code>root/</code></td><td><code>start-dslr-bridge.bat</code></td><td>Menjalankan launcher Auto-Connect DSLR Bridge + HTTPS tunnel untuk web Vercel</td></tr>
     <tr><td><code>backend/</code></td><td><code>node prisma/seed.js</code></td><td>Mengisi ulang katalog frame &amp; slot ke database</td></tr>
     <tr><td><code>backend/</code></td><td><code>npm run photos:cleanup</code></td><td>Menghapus foto tamu yang melewati masa retensi</td></tr>
   </tbody>

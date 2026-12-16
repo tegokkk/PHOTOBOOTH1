@@ -9,6 +9,7 @@ import {
   captureDslrPhoto,
   checkDslrBridgeHealth,
   fetchAutoRegisteredBridge,
+  getSameHostLocalBridgeUrl,
   mirrorImageDataUrl,
   resolveEffectiveBridgeUrl,
   type DslrBridgeHealth,
@@ -128,9 +129,22 @@ export function useBoothCamera() {
     setFallbackNotice(null);
     setLiveViewError(false);
 
-    // 1. Prefer manual/env URL if explicitly set; otherwise auto-discover from server registry.
+    // 1. Prefer manual/env URL if set; then direct same-host LAN bridge (when opened via http://<laptop-ip>:3000 for 25 FPS zero-lag);
+    //    otherwise auto-discover from server registry (/api/bridge/current).
     let targetBridgeUrl = manualBridgeUrl;
     let isAutoDiscovered = false;
+
+    if (!targetBridgeUrl) {
+      const sameHostUrl = getSameHostLocalBridgeUrl(4123);
+      if (sameHostUrl) {
+        const localProbe = await checkDslrBridgeHealth(sameHostUrl, 1200);
+        if (currentProbeId !== probeIdRef.current) return;
+        if (localProbe.ok && localProbe.connected) {
+          targetBridgeUrl = sameHostUrl;
+          isAutoDiscovered = true;
+        }
+      }
+    }
 
     if (!targetBridgeUrl) {
       const discovered = await fetchAutoRegisteredBridge(API_URL);

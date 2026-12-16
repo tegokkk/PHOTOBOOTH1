@@ -48,7 +48,8 @@ const DIGICAM_URL = (process.env.DIGICAM_URL || "http://127.0.0.1:5513").replace
 const DIGICAM_OUTPUT_DIR =
   process.env.DIGICAM_OUTPUT_DIR ||
   path.join(os.homedir(), "Pictures", "digiCamControl", "Session1");
-const BRIDGE_VERSION = "2.1.0";
+const LOCAL_MODE = process.env.LOCAL_MODE === "1" || process.env.LOCAL_MODE === "true";
+const BRIDGE_VERSION = "2.2.0";
 
 const MAX_PRINT_BODY_BYTES = 25 * 1024 * 1024;
 const completedPrintJobs = new Set();
@@ -366,7 +367,7 @@ async function checkEosUtilityHealth() {
 }
 
 async function liveViewEosUtility() {
-  const res = await sendEosCommand("LV", 3000);
+  const res = await sendEosCommand(LOCAL_MODE ? "LV_HD" : "LV", 3000);
   if (!res?.ok || !res.b64) {
     throw new Error(res?.error || "Live View EOS Utility 3 tidak tersedia.");
   }
@@ -758,7 +759,7 @@ async function handlePrintJob(body) {
 const mjpegClients = new Set();
 let mjpegLoopRunning = false;
 let lastGoodLiveViewJpeg = null;
-const MJPEG_FRAME_INTERVAL_MS = 120; // ~8 FPS paced cleanly to prevent tunnel bufferbloat delay
+const MJPEG_FRAME_INTERVAL_MS = LOCAL_MODE ? 40 : 120; // 25 FPS on local Wi-Fi, ~8 FPS over internet tunnel
 
 function pushFrameToClient(client, jpegBuf) {
   if (client.res.writableEnded || client.res.destroyed) {
@@ -1218,7 +1219,7 @@ server.on("upgrade", (req, socket) => {
           } catch {
             await new Promise((r) => setTimeout(r, 200));
           }
-          await new Promise((r) => setTimeout(r, 25));
+          await new Promise((r) => setTimeout(r, LOCAL_MODE ? 8 : 25));
         }
       } finally {
         sending = false;

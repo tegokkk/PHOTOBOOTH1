@@ -330,16 +330,18 @@ $cachedCanvasHwnd = [IntPtr]::Zero
 while ($null -ne ($line = [Console]::In.ReadLine())) {
     if (-not $line.Trim()) { continue }
     try {
-        if ($line -eq "LV") {
+        if ($line -eq "LV" -or $line -eq "LV_HD") {
+            $mw = if ($line -eq "LV_HD") { 640 } else { 440 }
+            $q = if ($line -eq "LV_HD") { 66 } else { 50 }
             $b64 = $null
             if ($cachedCanvasHwnd -ne [IntPtr]::Zero) {
-                $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 440, 50)
+                $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, $mw, $q)
             }
             if (-not $b64) {
                 $state = Get-EosState
                 if ($state.liveViewOpen) {
                     $cachedCanvasHwnd = $state.win.LiveViewCanvas
-                    $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 440, 50)
+                    $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, $mw, $q)
                 } else {
                     $cachedCanvasHwnd = [IntPtr]::Zero
                 }

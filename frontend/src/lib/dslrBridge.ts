@@ -61,6 +61,14 @@ export function normalizeBridgeUrl(rawUrl: string): string {
   }
 }
 
+export function getSameHostLocalBridgeUrl(port = 4123): string {
+  if (typeof window === "undefined") return "";
+  if (window.location.protocol !== "http:") return "";
+  const host = window.location.hostname;
+  if (!host) return "";
+  return `http://${host}:${port}`;
+}
+
 export function resolveEffectiveBridgeUrl(overrideUrl?: string | null): string {
   const normalizedOverride = normalizeBridgeUrl(overrideUrl || "");
   if (normalizedOverride) return normalizedOverride;

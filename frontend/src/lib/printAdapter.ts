@@ -10,6 +10,7 @@ import {
   buildBridgeEndpoint,
   checkDslrBridgeHealth,
   fetchAutoRegisteredBridge,
+  getSameHostLocalBridgeUrl,
   resolveEffectiveBridgeUrl,
 } from "@/lib/dslrBridge";
 import { useAppStore } from "@/store/useAppStore";
@@ -46,6 +47,15 @@ export async function resolveActivePrintBridge(): Promise<ActivePrintBridge | nu
   }
 
   let baseUrl = resolveEffectiveBridgeUrl(useAppStore.getState().dslrBridgeUrl);
+  if (!baseUrl) {
+    const sameHostUrl = getSameHostLocalBridgeUrl(4123);
+    if (sameHostUrl) {
+      const localHealth = await checkDslrBridgeHealth(sameHostUrl, 1200);
+      if (localHealth.ok && localHealth.printSupported) {
+        baseUrl = sameHostUrl;
+      }
+    }
+  }
   if (!baseUrl) {
     const discovered = await fetchAutoRegisteredBridge(API_URL);
     if (discovered.active && discovered.bridgeUrl) {
