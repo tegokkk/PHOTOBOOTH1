@@ -29,6 +29,9 @@ public class EosWinHelper {
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdcBlt, uint nFlags);
+    [DllImport("user32.dll")] public static extern IntPtr GetDC(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+    [DllImport("gdi32.dll")] public static extern bool BitBlt(IntPtr hdcDest, int xDest, int yDest, int w, int h, IntPtr hdcSrc, int xSrc, int ySrc, int rop);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
@@ -147,64 +150,128 @@ public class EosWinHelper {
         return null;
     }
 
-    public static bool CaptureWindowToJpeg(IntPtr targetHwnd, string outPath, long quality) {
-        if (targetHwnd == IntPtr.Zero || IsIconic(targetHwnd)) return false;
+    private static IntPtr _lastCropHwnd = IntPtr.Zero;
+    private static int _lastCropW = 0;
+    private static int _lastCropH = 0;
+    private static Rectangle _cachedCropRect = Rectangle.Empty;
+    private static int _cropCacheAge = 0;
+
+    private static byte[] EncodeCroppedWindowToJpegBytes(IntPtr targetHwnd, int maxWidth, long quality) {
+        if (targetHwnd == IntPtr.Zero || IsIconic(targetHwnd)) return null;
         RECT r;
-        if (!GetWindowRect(targetHwnd, out r)) return false;
+        if (!GetWindowRect(targetHwnd, out r)) return null;
         int w = r.Right - r.Left;
         int h = r.Bottom - r.Top;
-        if (w < 40 || h < 40) return false;
+        if (w < 40 || h < 40) return null;
 
         using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
+            bool ok = false;
             using (var g = Graphics.FromImage(bmp)) {
-                IntPtr hdc = g.GetHdc();
-                bool ok = PrintWindow(targetHwnd, hdc, PW_RENDERFULLCONTENT);
-                g.ReleaseHdc(hdc);
-                if (!ok) return false;
+                IntPtr hdcDest = g.GetHdc();
+                // Fast path (~2-5ms): BitBlt directly from window DC
+                IntPtr hdcSrc = GetDC(targetHwnd);
+                if (hdcSrc != IntPtr.Zero) {
+                    ok = BitBlt(hdcDest, 0, 0, w, h, hdcSrc, 0, 0, 0x00CC0020);
+                    ReleaseDC(targetHwnd, hdcSrc);
+                }
+                if (!ok) {
+                    ok = PrintWindow(targetHwnd, hdcDest, PW_RENDERFULLCONTENT);
+                }
+                g.ReleaseHdc(hdcDest);
+            }
+            if (!ok) return null;
+
+            // If BitBlt captured a completely black frame (e.g. window occluded), fall back to PrintWindow
+            Color p1 = bmp.GetPixel(w / 2, h / 2);
+            Color p2 = bmp.GetPixel(w / 3, h / 3);
+            Color p3 = bmp.GetPixel(2 * w / 3, 2 * h / 3);
+            if ((p1.R | p1.G | p1.B | p2.R | p2.G | p2.B | p3.R | p3.G | p3.B) == 0) {
+                using (var g = Graphics.FromImage(bmp)) {
+                    IntPtr hdcDest = g.GetHdc();
+                    ok = PrintWindow(targetHwnd, hdcDest, PW_RENDERFULLCONTENT);
+                    g.ReleaseHdc(hdcDest);
+                }
+                if (!ok) return null;
             }
 
-            // Trim uniform dark/grey letterbox bars if present around 3:2 Live View image
-            int top = 0, bottom = h - 1, left = 0, right = w - 1;
-            Color corner = bmp.GetPixel(1, 1);
-            bool isGreyBg = Math.Abs(corner.R - corner.G) < 8 && Math.Abs(corner.G - corner.B) < 8;
-            if (isGreyBg) {
-                Func<Color, bool> isBg = (c) =>
-                    Math.Abs(c.R - corner.R) <= 6 &&
-                    Math.Abs(c.G - corner.G) <= 6 &&
-                    Math.Abs(c.B - corner.B) <= 6;
+            Rectangle cropRect;
+            if (_lastCropHwnd == targetHwnd && _lastCropW == w && _lastCropH == h && !_cachedCropRect.IsEmpty && _cropCacheAge < 120) {
+                cropRect = _cachedCropRect;
+                _cropCacheAge++;
+            } else {
+                // Trim uniform dark/grey letterbox bars if present around 3:2 Live View image
+                int top = 0, bottom = h - 1, left = 0, right = w - 1;
+                Color corner = bmp.GetPixel(1, 1);
+                bool isGreyBg = Math.Abs(corner.R - corner.G) < 8 && Math.Abs(corner.G - corner.B) < 8;
+                if (isGreyBg) {
+                    Func<Color, bool> isBg = (c) =>
+                        Math.Abs(c.R - corner.R) <= 6 &&
+                        Math.Abs(c.G - corner.G) <= 6 &&
+                        Math.Abs(c.B - corner.B) <= 6;
 
-                while (top < h / 3) {
-                    if (!isBg(bmp.GetPixel(w / 2, top)) || !isBg(bmp.GetPixel(w / 4, top)) || !isBg(bmp.GetPixel(3 * w / 4, top))) break;
-                    top++;
+                    while (top < h / 3) {
+                        if (!isBg(bmp.GetPixel(w / 2, top)) || !isBg(bmp.GetPixel(w / 4, top)) || !isBg(bmp.GetPixel(3 * w / 4, top))) break;
+                        top++;
+                    }
+                    while (bottom > (2 * h) / 3) {
+                        if (!isBg(bmp.GetPixel(w / 2, bottom)) || !isBg(bmp.GetPixel(w / 4, bottom)) || !isBg(bmp.GetPixel(3 * w / 4, bottom))) break;
+                        bottom--;
+                    }
+                    while (left < w / 3) {
+                        if (!isBg(bmp.GetPixel(left, h / 2)) || !isBg(bmp.GetPixel(left, h / 4)) || !isBg(bmp.GetPixel(left, 3 * h / 4))) break;
+                        left++;
+                    }
+                    while (right > (2 * w) / 3) {
+                        if (!isBg(bmp.GetPixel(right, h / 2)) || !isBg(bmp.GetPixel(right, h / 4)) || !isBg(bmp.GetPixel(right, 3 * h / 4))) break;
+                        right--;
+                    }
                 }
-                while (bottom > (2 * h) / 3) {
-                    if (!isBg(bmp.GetPixel(w / 2, bottom)) || !isBg(bmp.GetPixel(w / 4, bottom)) || !isBg(bmp.GetPixel(3 * w / 4, bottom))) break;
-                    bottom--;
-                }
-                while (left < w / 3) {
-                    if (!isBg(bmp.GetPixel(left, h / 2)) || !isBg(bmp.GetPixel(left, h / 4)) || !isBg(bmp.GetPixel(left, 3 * h / 4))) break;
-                    left++;
-                }
-                while (right > (2 * w) / 3) {
-                    if (!isBg(bmp.GetPixel(right, h / 2)) || !isBg(bmp.GetPixel(right, h / 4)) || !isBg(bmp.GetPixel(right, 3 * h / 4))) break;
-                    right--;
-                }
+
+                int cw = right - left + 1;
+                int ch = bottom - top + 1;
+                cropRect = (cw > w / 2 && ch > h / 2)
+                    ? new Rectangle(left, top, cw, ch)
+                    : new Rectangle(0, 0, w, h);
+                _lastCropHwnd = targetHwnd;
+                _lastCropW = w;
+                _lastCropH = h;
+                _cachedCropRect = cropRect;
+                _cropCacheAge = 0;
             }
 
-            int cw = right - left + 1;
-            int ch = bottom - top + 1;
-            Rectangle cropRect = (cw > w / 2 && ch > h / 2)
-                ? new Rectangle(left, top, cw, ch)
-                : new Rectangle(0, 0, w, h);
+            int outW = cropRect.Width;
+            int outH = cropRect.Height;
+            if (maxWidth > 0 && outW > maxWidth) {
+                outH = (int)Math.Round(outH * ((double)maxWidth / outW));
+                outW = maxWidth;
+            }
 
-            using (var cropped = bmp.Clone(cropRect, PixelFormat.Format24bppRgb)) {
+            using (var scaled = new Bitmap(outW, outH, PixelFormat.Format24bppRgb)) {
+                using (var sg = Graphics.FromImage(scaled)) {
+                    sg.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                    sg.DrawImage(bmp, new Rectangle(0, 0, outW, outH), cropRect, GraphicsUnit.Pixel);
+                }
                 var enc = GetJpegEncoder();
                 var ep = new EncoderParameters(1);
                 ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, quality);
-                cropped.Save(outPath, enc, ep);
+                using (var ms = new System.IO.MemoryStream()) {
+                    scaled.Save(ms, enc, ep);
+                    return ms.ToArray();
+                }
             }
-            return true;
         }
+    }
+
+    public static bool CaptureWindowToJpeg(IntPtr targetHwnd, string outPath, long quality) {
+        var bytes = EncodeCroppedWindowToJpegBytes(targetHwnd, 0, quality);
+        if (bytes == null) return false;
+        System.IO.File.WriteAllBytes(outPath, bytes);
+        return true;
+    }
+
+    public static string CaptureWindowToJpegBase64(IntPtr targetHwnd, int maxWidth, long quality) {
+        var bytes = EncodeCroppedWindowToJpegBytes(targetHwnd, maxWidth, quality);
+        return bytes != null ? Convert.ToBase64String(bytes) : null;
     }
 
     public static bool TriggerShutter(EosWindows w) {
@@ -258,12 +325,64 @@ function Get-EosState {
 [Console]::Out.WriteLine('{"ready":true}')
 [Console]::Out.Flush()
 
+$cachedCanvasHwnd = [IntPtr]::Zero
+
 while ($null -ne ($line = [Console]::In.ReadLine())) {
     if (-not $line.Trim()) { continue }
     try {
+        if ($line -eq "LV") {
+            $b64 = $null
+            if ($cachedCanvasHwnd -ne [IntPtr]::Zero) {
+                $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 520, 56)
+            }
+            if (-not $b64) {
+                $state = Get-EosState
+                if ($state.liveViewOpen) {
+                    $cachedCanvasHwnd = $state.win.LiveViewCanvas
+                    $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 520, 56)
+                } else {
+                    $cachedCanvasHwnd = [IntPtr]::Zero
+                }
+            }
+            if ($b64) {
+                [Console]::Out.WriteLine('{"ok":true,"b64":"' + $b64 + '"}')
+            } else {
+                [Console]::Out.WriteLine('{"ok":false,"error":"Jendela Remote Live View di EOS Utility 3 belum dibuka."}')
+            }
+            [Console]::Out.Flush()
+            continue
+        }
+
         $req = $line | ConvertFrom-Json
         $cmd = $req.cmd
+
+        if ($cmd -eq "liveview_b64") {
+            $mw = if ($req.maxWidth) { [int]$req.maxWidth } else { 520 }
+            $q = if ($req.quality) { [long]$req.quality } else { 56 }
+            $b64 = $null
+            if ($cachedCanvasHwnd -ne [IntPtr]::Zero) {
+                $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, $mw, $q)
+            }
+            if (-not $b64) {
+                $state = Get-EosState
+                if ($state.liveViewOpen) {
+                    $cachedCanvasHwnd = $state.win.LiveViewCanvas
+                    $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, $mw, $q)
+                } else {
+                    $cachedCanvasHwnd = [IntPtr]::Zero
+                }
+            }
+            if ($b64) {
+                [Console]::Out.WriteLine('{"ok":true,"b64":"' + $b64 + '"}')
+            } else {
+                [Console]::Out.WriteLine('{"ok":false,"error":"Jendela Remote Live View di EOS Utility 3 belum dibuka."}')
+            }
+            [Console]::Out.Flush()
+            continue
+        }
+
         $state = Get-EosState
+        if ($state.liveViewOpen) { $cachedCanvasHwnd = $state.win.LiveViewCanvas }
 
         if ($cmd -eq "status") {
             $resp = @{

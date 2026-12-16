@@ -241,7 +241,9 @@ function sendEosCommand(payload, timeoutMs = 6000) {
       };
 
       eosPendingResolve = done;
-      proc.stdin.write(JSON.stringify(payload) + "\n");
+      proc.stdin.write(
+        (typeof payload === "string" ? payload : JSON.stringify(payload)) + "\n"
+      );
     });
   };
 
@@ -351,8 +353,8 @@ async function checkEosUtilityHealth() {
     connected: ready,
     cameraName: status.cameraName || "Canon EOS (EOS Utility 3)",
     liveViewSupported: Boolean(status.liveViewOpen),
-    liveViewMode: "snapshot",
-    liveViewPath: "/liveview.jpg",
+    liveViewMode: "mjpeg",
+    liveViewPath: "/liveview.mjpg",
     capturePath: "/capture",
     bridgeVersion: BRIDGE_VERSION,
     message: ready
@@ -363,14 +365,11 @@ async function checkEosUtilityHealth() {
 }
 
 async function liveViewEosUtility() {
-  const res = await sendEosCommand(
-    { cmd: "liveview", out: EOS_LV_TMP_FILE, quality: 78 },
-    4000
-  );
-  if (!res?.ok || !fs.existsSync(EOS_LV_TMP_FILE)) {
+  const res = await sendEosCommand("LV", 3000);
+  if (!res?.ok || !res.b64) {
     throw new Error(res?.error || "Live View EOS Utility 3 tidak tersedia.");
   }
-  return fs.readFileSync(EOS_LV_TMP_FILE);
+  return Buffer.from(res.b64, "base64");
 }
 
 async function captureEosUtility() {
@@ -733,6 +732,80 @@ async function handlePrintJob(body) {
   };
 }
 
+// ── MJPEG LIVE VIEW STREAMER (Low-Latency, Backpressure-Aware) ──────────────
+
+const mjpegClients = new Set();
+let mjpegLoopRunning = false;
+const MJPEG_FRAME_INTERVAL_MS = 75; // ~13 FPS target
+
+async function grabCurrentLiveViewJpeg() {
+  if (DRIVER === "eosutility") {
+    return liveViewEosUtility();
+  }
+  if (DRIVER === "digicamcontrol") {
+    const lvRes = await fetch(`${DIGICAM_URL}/liveview.jpg?t=${Date.now()}`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!lvRes.ok) throw new Error("Live view digiCamControl tidak aktif.");
+    return Buffer.from(await lvRes.arrayBuffer());
+  }
+  if (DRIVER === "gphoto2") {
+    return liveViewGphoto();
+  }
+  return null;
+}
+
+async function runMjpegPump() {
+  if (mjpegLoopRunning) return;
+  mjpegLoopRunning = true;
+
+  try {
+    while (mjpegClients.size > 0) {
+      const started = Date.now();
+      if (!captureInFlight) {
+        try {
+          const jpegBuf = await grabCurrentLiveViewJpeg();
+          if (jpegBuf && jpegBuf.length > 0) {
+            const header = Buffer.from(
+              `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpegBuf.length}\r\n\r\n`,
+              "ascii"
+            );
+            const footer = Buffer.from("\r\n", "ascii");
+            for (const client of Array.from(mjpegClients)) {
+              if (client.res.writableEnded || client.res.destroyed) {
+                mjpegClients.delete(client);
+                continue;
+              }
+              // Drop frame for slow client instead of buffering stale frames (keeps latency minimal!)
+              if (client.busy) continue;
+              client.busy = true;
+              const ok1 = client.res.write(header);
+              const ok2 = client.res.write(jpegBuf);
+              const ok3 = client.res.write(footer);
+              if (ok1 && ok2 && ok3) {
+                client.busy = false;
+              } else {
+                client.res.once("drain", () => {
+                  client.busy = false;
+                });
+              }
+            }
+          }
+        } catch {
+          // Transient live view hiccup; wait briefly before next frame
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+
+      const elapsed = Date.now() - started;
+      const waitMs = Math.max(15, MJPEG_FRAME_INTERVAL_MS - elapsed);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+  } finally {
+    mjpegLoopRunning = false;
+  }
+}
+
 // ── HTTP SERVER ─────────────────────────────────────────────────────────────
 
 const server = http.createServer(async (req, res) => {
@@ -825,6 +898,30 @@ const server = http.createServer(async (req, res) => {
         message: `Driver DSLR tidak dikenal: ${DRIVER}`,
         ...getPrintCapabilities(),
       });
+      return;
+    }
+
+    if (req.method === "GET" && pathname === "/liveview.mjpg") {
+      setCorsHeaders(res);
+      res.writeHead(200, {
+        "Content-Type": "multipart/x-mixed-replace; boundary=frame",
+        "Cache-Control": "no-store, no-cache, must-revalidate, private",
+        Pragma: "no-cache",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+      });
+
+      const client = { res, busy: false };
+      mjpegClients.add(client);
+
+      req.on("close", () => {
+        mjpegClients.delete(client);
+      });
+      res.on("error", () => {
+        mjpegClients.delete(client);
+      });
+
+      void runMjpegPump();
       return;
     }
 
