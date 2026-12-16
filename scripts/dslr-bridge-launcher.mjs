@@ -12,11 +12,15 @@
  * 4. Sends a heartbeat every 90s and unregisters cleanly on exit.
  */
 
+import dns from "node:dns";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
+// Prefer IPv4 first so Node fetch() never stalls on ISP IPv6 blackholes
+dns.setDefaultResultOrder("ipv4first");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -111,7 +115,7 @@ async function verifyPublicTunnelHealth(tunnelUrl, attempts = 4, delayMs = 2000)
     try {
       const res = await fetch(`${tunnelUrl}/health`, {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(8000),
       });
       if (res.ok) {
         const data = await res.json().catch(() => null);
@@ -124,13 +128,13 @@ async function verifyPublicTunnelHealth(tunnelUrl, attempts = 4, delayMs = 2000)
   return false;
 }
 
-function startTunnelProvider({ name, command, args, urlRegex, initialDelayMs = 2500, verifyAttempts = 4 }) {
+function startTunnelProvider({ name, command, args, urlRegex, initialDelayMs = 2000, verifyAttempts = 4 }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let detectedUrl = null;
     const proc = spawn(command, args, {
       cwd: ROOT_DIR,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
     });
 
     const fail = (reason) => {
@@ -145,7 +149,7 @@ function startTunnelProvider({ name, command, args, urlRegex, initialDelayMs = 2
       reject(new Error(`${name}: ${reason}`));
     };
 
-    const timeout = setTimeout(() => fail("timeout membuat tunnel"), 15_000);
+    const timeout = setTimeout(() => fail("timeout membuat tunnel"), 30_000);
 
     const onOutput = async (chunk) => {
       if (settled || detectedUrl) return;
