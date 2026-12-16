@@ -54,6 +54,45 @@ export function useBoothCamera() {
   const snapshotInFlightRef = useRef(false);
   const probeIdRef = useRef(0);
   const forcedBrowserFallbackRef = useRef(false);
+  const mjpegReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearMjpegReconnectTimer = useCallback(() => {
+    if (mjpegReconnectTimerRef.current) {
+      clearTimeout(mjpegReconnectTimerRef.current);
+      mjpegReconnectTimerRef.current = null;
+    }
+  }, []);
+
+  const refreshMjpegStream = useCallback(
+    (delayMs = 0) => {
+      if (
+        activeEngine !== "dslr" ||
+        !resolvedBridgeUrl ||
+        !dslrHealth?.liveViewSupported ||
+        dslrHealth.liveViewMode !== "mjpeg"
+      ) {
+        return;
+      }
+      clearMjpegReconnectTimer();
+      const apply = () => {
+        setLiveViewError(false);
+        setLiveViewUrl(
+          buildLiveViewUrl(
+            resolvedBridgeUrl,
+            "mjpeg",
+            dslrHealth.liveViewPath,
+            Date.now()
+          )
+        );
+      };
+      if (delayMs > 0) {
+        mjpegReconnectTimerRef.current = setTimeout(apply, delayMs);
+      } else {
+        apply();
+      }
+    },
+    [activeEngine, resolvedBridgeUrl, dslrHealth, clearMjpegReconnectTimer]
+  );
 
   const stopBrowserCamera = browserCamera.stopCamera;
   const requestBrowserPermission = browserCamera.requestPermission;
@@ -169,9 +208,10 @@ export function useBoothCamera() {
   const stopCamera = useCallback(() => {
     probeIdRef.current++;
     isPausedLiveViewRef.current = true;
+    clearMjpegReconnectTimer();
     setLiveViewUrl("");
     stopBrowserCamera();
-  }, [stopBrowserCamera]);
+  }, [stopBrowserCamera, clearMjpegReconnectTimer]);
 
   useEffect(() => {
     const probeCounter = probeIdRef;
@@ -179,8 +219,9 @@ export function useBoothCamera() {
     return () => {
       probeCounter.current++;
       pauseFlag.current = true;
+      clearMjpegReconnectTimer();
     };
-  }, []);
+  }, [clearMjpegReconnectTimer]);
 
   // Snapshot polling loop when DSLR bridge uses snapshot live view mode
   useEffect(() => {
@@ -279,6 +320,10 @@ export function useBoothCamera() {
         };
       } finally {
         isPausedLiveViewRef.current = false;
+        // Re-establish a fresh MJPEG stream after DSLR shutter so multi-shot poses never freeze or show [?]
+        if (dslrHealth?.liveViewMode === "mjpeg") {
+          refreshMjpegStream(250);
+        }
       }
     },
     [
@@ -286,9 +331,23 @@ export function useBoothCamera() {
       browserCamera,
       resolvedBridgeUrl,
       dslrHealth?.capturePath,
+      dslrHealth?.liveViewMode,
       dslrMirrorCapture,
+      refreshMjpegStream,
     ]
   );
+
+  const handleDslrLiveViewError = useCallback(() => {
+    setLiveViewError(true);
+    if (dslrHealth?.liveViewMode === "mjpeg") {
+      refreshMjpegStream(1200);
+    }
+  }, [dslrHealth?.liveViewMode, refreshMjpegStream]);
+
+  const handleDslrLiveViewLoad = useCallback(() => {
+    clearMjpegReconnectTimer();
+    setLiveViewError(false);
+  }, [clearMjpegReconnectTimer]);
 
   const isDslrActive = activeEngine === "dslr";
   const hasPermission = isDslrActive ? dslrReady : browserCamera.hasPermission;
@@ -306,8 +365,8 @@ export function useBoothCamera() {
     dslrLiveViewUrl: liveViewUrl,
     dslrLiveViewSupported: isDslrActive ? Boolean(dslrHealth?.liveViewSupported) : false,
     dslrLiveViewError: liveViewError,
-    onDslrLiveViewError: () => setLiveViewError(true),
-    onDslrLiveViewLoad: () => setLiveViewError(false),
+    onDslrLiveViewError: handleDslrLiveViewError,
+    onDslrLiveViewLoad: handleDslrLiveViewLoad,
 
     // Browser camera pass-through
     videoRef: browserCamera.videoRef,

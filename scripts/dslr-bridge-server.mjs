@@ -736,7 +736,32 @@ async function handlePrintJob(body) {
 
 const mjpegClients = new Set();
 let mjpegLoopRunning = false;
+let lastGoodLiveViewJpeg = null;
 const MJPEG_FRAME_INTERVAL_MS = 75; // ~13 FPS target
+
+function pushFrameToClient(client, jpegBuf) {
+  if (client.res.writableEnded || client.res.destroyed) {
+    mjpegClients.delete(client);
+    return;
+  }
+  if (client.busy) return;
+  client.busy = true;
+  const header = Buffer.from(
+    `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpegBuf.length}\r\n\r\n`,
+    "ascii"
+  );
+  const footer = Buffer.from("\r\n", "ascii");
+  const ok1 = client.res.write(header);
+  const ok2 = client.res.write(jpegBuf);
+  const ok3 = client.res.write(footer);
+  if (ok1 && ok2 && ok3) {
+    client.busy = false;
+  } else {
+    client.res.once("drain", () => {
+      client.busy = false;
+    });
+  }
+}
 
 async function grabCurrentLiveViewJpeg() {
   if (DRIVER === "eosutility") {
@@ -760,40 +785,28 @@ async function runMjpegPump() {
   mjpegLoopRunning = true;
 
   try {
+    let lastKeepAliveAt = Date.now();
     while (mjpegClients.size > 0) {
       const started = Date.now();
       if (!captureInFlight) {
         try {
           const jpegBuf = await grabCurrentLiveViewJpeg();
           if (jpegBuf && jpegBuf.length > 0) {
-            const header = Buffer.from(
-              `--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpegBuf.length}\r\n\r\n`,
-              "ascii"
-            );
-            const footer = Buffer.from("\r\n", "ascii");
+            lastGoodLiveViewJpeg = jpegBuf;
+            lastKeepAliveAt = Date.now();
             for (const client of Array.from(mjpegClients)) {
-              if (client.res.writableEnded || client.res.destroyed) {
-                mjpegClients.delete(client);
-                continue;
-              }
-              // Drop frame for slow client instead of buffering stale frames (keeps latency minimal!)
-              if (client.busy) continue;
-              client.busy = true;
-              const ok1 = client.res.write(header);
-              const ok2 = client.res.write(jpegBuf);
-              const ok3 = client.res.write(footer);
-              if (ok1 && ok2 && ok3) {
-                client.busy = false;
-              } else {
-                client.res.once("drain", () => {
-                  client.busy = false;
-                });
-              }
+              pushFrameToClient(client, jpegBuf);
             }
           }
         } catch {
           // Transient live view hiccup; wait briefly before next frame
           await new Promise((r) => setTimeout(r, 250));
+        }
+      } else if (lastGoodLiveViewJpeg && Date.now() - lastKeepAliveAt > 1200) {
+        // Keep the tunnel MJPEG stream alive while the DSLR shutter is firing
+        lastKeepAliveAt = Date.now();
+        for (const client of Array.from(mjpegClients)) {
+          pushFrameToClient(client, lastGoodLiveViewJpeg);
         }
       }
 
@@ -913,6 +926,11 @@ const server = http.createServer(async (req, res) => {
 
       const client = { res, busy: false };
       mjpegClients.add(client);
+
+      // Immediately flush the last valid frame so Safari never shows a [?] placeholder while connecting
+      if (lastGoodLiveViewJpeg) {
+        pushFrameToClient(client, lastGoodLiveViewJpeg);
+      }
 
       req.on("close", () => {
         mjpegClients.delete(client);
