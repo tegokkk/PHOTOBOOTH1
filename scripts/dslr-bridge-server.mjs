@@ -757,7 +757,7 @@ async function handlePrintJob(body) {
 const mjpegClients = new Set();
 let mjpegLoopRunning = false;
 let lastGoodLiveViewJpeg = null;
-const MJPEG_FRAME_INTERVAL_MS = 75; // ~13 FPS target
+const MJPEG_FRAME_INTERVAL_MS = 120; // ~8 FPS paced cleanly to prevent tunnel bufferbloat delay
 
 function pushFrameToClient(client, jpegBuf) {
   if (client.res.writableEnded || client.res.destroyed) {

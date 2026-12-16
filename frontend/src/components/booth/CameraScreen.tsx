@@ -6,6 +6,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useUIStore } from "@/store/useUIStore";
 import { getFramePreviewUrl, getFrameMetaFromFrame } from "@/lib/frameMeta";
 import { CameraOverlays } from "./camera/CameraOverlays";
+import { DslrLiveViewCanvas } from "./camera/DslrLiveViewCanvas";
 import { BoothHeader } from "./BoothHeader";
 
 export function CameraScreen() {
@@ -21,6 +22,7 @@ export function CameraScreen() {
     cameraName,
     dslrMirrorPreview,
     dslrLiveViewUrl,
+    dslrLiveViewMode,
     dslrLiveViewSupported,
     dslrLiveViewError,
     onDslrLiveViewError,
@@ -411,7 +413,25 @@ export function CameraScreen() {
                   })}
 
                 {isDslrActive ? (
-                  dslrLiveViewSupported && dslrLiveViewUrl && !dslrLiveViewError ? (
+                  dslrLiveViewSupported && dslrLiveViewUrl && dslrLiveViewMode === "mjpeg" ? (
+                    <DslrLiveViewCanvas
+                      streamUrl={dslrLiveViewUrl}
+                      mirrored={dslrMirrorPreview}
+                      paused={isWaitingDslrCapture}
+                      cameraName={cameraName}
+                      className="absolute overflow-hidden transition-all duration-300 z-10 bg-black"
+                      style={
+                        frameMeta?.slots && frameMeta.slots[currentPhotoIndex]
+                          ? {
+                              left: `${frameMeta.slots[currentPhotoIndex].x * 100}%`,
+                              top: `${frameMeta.slots[currentPhotoIndex].y * 100}%`,
+                              width: `${frameMeta.slots[currentPhotoIndex].width * 100}%`,
+                              height: `${frameMeta.slots[currentPhotoIndex].height * 100}%`,
+                            }
+                          : { left: 0, top: 0, width: "100%", height: "100%" }
+                      }
+                    />
+                  ) : dslrLiveViewSupported && dslrLiveViewUrl && !dslrLiveViewError ? (
                     <img
                       src={dslrLiveViewUrl}
                       alt="DSLR Live View"

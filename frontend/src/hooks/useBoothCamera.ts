@@ -320,10 +320,6 @@ export function useBoothCamera() {
         };
       } finally {
         isPausedLiveViewRef.current = false;
-        // Re-establish a fresh MJPEG stream after DSLR shutter so multi-shot poses never freeze or show [?]
-        if (dslrHealth?.liveViewMode === "mjpeg") {
-          refreshMjpegStream(250);
-        }
       }
     },
     [
@@ -331,9 +327,7 @@ export function useBoothCamera() {
       browserCamera,
       resolvedBridgeUrl,
       dslrHealth?.capturePath,
-      dslrHealth?.liveViewMode,
       dslrMirrorCapture,
-      refreshMjpegStream,
     ]
   );
 
@@ -363,6 +357,7 @@ export function useBoothCamera() {
     cameraName: isDslrActive ? dslrHealth?.cameraName || "DSLR Bridge" : null,
     dslrMirrorPreview,
     dslrLiveViewUrl: liveViewUrl,
+    dslrLiveViewMode: dslrHealth?.liveViewMode ?? "snapshot",
     dslrLiveViewSupported: isDslrActive ? Boolean(dslrHealth?.liveViewSupported) : false,
     dslrLiveViewError: liveViewError,
     onDslrLiveViewError: handleDslrLiveViewError,

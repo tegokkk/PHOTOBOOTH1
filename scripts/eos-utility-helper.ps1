@@ -333,13 +333,13 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         if ($line -eq "LV") {
             $b64 = $null
             if ($cachedCanvasHwnd -ne [IntPtr]::Zero) {
-                $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 520, 56)
+                $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 440, 50)
             }
             if (-not $b64) {
                 $state = Get-EosState
                 if ($state.liveViewOpen) {
                     $cachedCanvasHwnd = $state.win.LiveViewCanvas
-                    $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 520, 56)
+                    $b64 = [EosWinHelper]::CaptureWindowToJpegBase64($cachedCanvasHwnd, 440, 50)
                 } else {
                     $cachedCanvasHwnd = [IntPtr]::Zero
                 }
