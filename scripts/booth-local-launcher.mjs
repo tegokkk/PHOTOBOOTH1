@@ -190,17 +190,17 @@ async function main() {
   console.log(`> Bridge aktif: ${cameraName} | ${printerName}`);
 
   console.log(`> Menjalankan Web Photobooth Lokal (port ${WEB_PORT})...`);
-  const nextBin =
-    process.platform === "win32"
-      ? path.join(FRONTEND_DIR, "node_modules", ".bin", "next.cmd")
-      : path.join(FRONTEND_DIR, "node_modules", ".bin", "next");
+  const nextCli = path.join(FRONTEND_DIR, "node_modules", "next", "dist", "bin", "next");
 
-  const webProc = spawn(nextBin, ["start", "-H", "0.0.0.0", "-p", String(WEB_PORT)], {
-    cwd: FRONTEND_DIR,
-    env: mergedEnv,
-    stdio: ["ignore", "pipe", "pipe"],
-    shell: process.platform === "win32",
-  });
+  const webProc = spawn(
+    process.execPath,
+    [nextCli, "start", "-H", "0.0.0.0", "-p", String(WEB_PORT)],
+    {
+      cwd: FRONTEND_DIR,
+      env: mergedEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  );
 
   webProc.stderr.on("data", (chunk) => {
     const msg = chunk.toString().trim();
