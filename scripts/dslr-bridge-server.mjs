@@ -622,8 +622,28 @@ try {
     param($sender, $e)
     $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
     $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-    $bounds = $e.PageBounds
-    $e.Graphics.DrawImage($img, $bounds)
+    $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+
+    # Use PrintableArea so non-borderless printers (e.g. Epson L3210 with HardMargin ~3mm)
+    # never clip edges, while borderless 4R printers (HardMargin = 0) still fill 100% edge-to-edge.
+    $area = $e.PageSettings.PrintableArea
+    $availW = [double]$area.Width
+    $availH = [double]$area.Height
+    $imgRatio = [double]$img.Width / [double]$img.Height
+    $areaRatio = $availW / $availH
+
+    if ($imgRatio -gt $areaRatio) {
+      $drawW = $availW
+      $drawH = $availW / $imgRatio
+    } else {
+      $drawH = $availH
+      $drawW = $availH * $imgRatio
+    }
+    $drawX = [double]$area.X + (($availW - $drawW) / 2.0)
+    $drawY = [double]$area.Y + (($availH - $drawH) / 2.0)
+
+    $destRect = New-Object System.Drawing.RectangleF([single]$drawX, [single]$drawY, [single]$drawW, [single]$drawH)
+    $e.Graphics.DrawImage($img, $destRect)
     $e.HasMorePages = $false
   })
   $doc.Print()
