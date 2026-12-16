@@ -11,28 +11,6 @@ interface DslrLiveViewCanvasProps {
   cameraName?: string | null;
 }
 
-const JPEG_SOI_0 = 0xff;
-const JPEG_SOI_1 = 0xd8;
-const JPEG_EOI_0 = 0xff;
-const JPEG_EOI_1 = 0xd9;
-const MAX_BUFFER_BYTES = 512 * 1024;
-
-function findMarker(buf: Uint8Array, b0: number, b1: number, start = 0): number {
-  for (let i = start; i < buf.length - 1; i++) {
-    if (buf[i] === b0 && buf[i + 1] === b1) return i;
-  }
-  return -1;
-}
-
-function concatBytes(a: Uint8Array, b: Uint8Array): Uint8Array {
-  if (a.length === 0) return b;
-  if (b.length === 0) return a;
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a, 0);
-  out.set(b, a.length);
-  return out;
-}
-
 function drawCover(
   ctx: CanvasRenderingContext2D,
   source: ImageBitmap | HTMLImageElement,
@@ -68,11 +46,26 @@ function drawCover(
   ctx.restore();
 }
 
+function deriveEndpoints(streamUrl: string): { wsUrl: string; snapshotUrl: string } {
+  try {
+    const parsed = new URL(streamUrl);
+    const wsProtocol = parsed.protocol === "https:" ? "wss:" : "ws:";
+    const origin = parsed.origin;
+    return {
+      wsUrl: `${wsProtocol}//${parsed.host}/liveview.ws`,
+      snapshotUrl: `${origin}/liveview.jpg`,
+    };
+  } catch {
+    return { wsUrl: "", snapshotUrl: streamUrl };
+  }
+}
+
 /**
- * Renders an MJPEG stream directly onto an HTML5 Canvas via fetch() ReadableStream.
- * Avoids iPadOS WebKit's cross-origin <img src=".../liveview.mjpg"> broken-icon [?] bug,
- * drops stale buffered frames so latency never piles up, and keeps the last frame visible
- * while the DSLR shutter fires.
+ * Safari-native DSLR Live View renderer on HTML5 Canvas:
+ * 1. Primary: ACK-paced binary WebSocket (`wss://.../liveview.ws`) — works natively on iPadOS
+ *    Safari & Chrome with zero multipart buffering, zero [?] icon, and zero bufferbloat delay.
+ * 2. Automatic Fallback: if WebSocket cannot connect within 3.5s, seamlessly switches to
+ *    `/liveview.jpg` canvas polling so the camera preview NEVER gets stuck on loading.
  */
 export function DslrLiveViewCanvas({
   streamUrl,
@@ -97,21 +90,21 @@ export function DslrLiveViewCanvas({
 
   useEffect(() => {
     if (!streamUrl) return;
+    const { wsUrl, snapshotUrl } = deriveEndpoints(streamUrl);
 
     let cancelled = false;
-    let currentController: AbortController | null = null;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    let decoding = false;
-    let pendingJpeg: Uint8Array | null = null;
+    let ws: WebSocket | null = null;
+    let fallbackActive = false;
+    let wsWatchdog: ReturnType<typeof setTimeout> | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let pendingBlob: Blob | null = null;
+    let drawing = false;
 
-    const renderJpeg = async (jpegBytes: Uint8Array) => {
+    const drawBlobToCanvas = async (blob: Blob) => {
       if (cancelled || pausedRef.current) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
 
-      const copy = new Uint8Array(jpegBytes.byteLength);
-      copy.set(jpegBytes);
-      const blob = new Blob([copy], { type: "image/jpeg" });
       try {
         if (typeof createImageBitmap === "function") {
           const bitmap = await createImageBitmap(blob);
@@ -120,8 +113,9 @@ export function DslrLiveViewCanvas({
             return;
           }
           const rect = canvas.getBoundingClientRect();
-          const targetW = Math.max(240, Math.round(rect.width * Math.min(window.devicePixelRatio || 1, 2)));
-          const targetH = Math.max(180, Math.round(rect.height * Math.min(window.devicePixelRatio || 1, 2)));
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const targetW = Math.max(240, Math.round(rect.width * dpr));
+          const targetH = Math.max(180, Math.round(rect.height * dpr));
           if (canvas.width !== targetW || canvas.height !== targetH) {
             canvas.width = targetW;
             canvas.height = targetH;
@@ -134,129 +128,170 @@ export function DslrLiveViewCanvas({
           bitmap.close();
           return;
         }
-
-        const objectUrl = URL.createObjectURL(blob);
-        await new Promise<void>((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            if (!cancelled && canvasRef.current) {
-              const c = canvasRef.current;
-              const rect = c.getBoundingClientRect();
-              const targetW = Math.max(240, Math.round(rect.width));
-              const targetH = Math.max(180, Math.round(rect.height));
-              if (c.width !== targetW || c.height !== targetH) {
-                c.width = targetW;
-                c.height = targetH;
-              }
-              const ctx = c.getContext("2d");
-              if (ctx) {
-                drawCover(ctx, img, img.naturalWidth, img.naturalHeight, c.width, c.height, mirroredRef.current);
-                setHasFrame(true);
-              }
-            }
-            URL.revokeObjectURL(objectUrl);
-            resolve();
-          };
-          img.onerror = () => {
-            URL.revokeObjectURL(objectUrl);
-            resolve();
-          };
-          img.src = objectUrl;
-        });
       } catch {
-        // Skip malformed frame silently
+        // Fall through to HTMLImageElement decoder
       }
+
+      const objectUrl = URL.createObjectURL(blob);
+      await new Promise<void>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          if (!cancelled && canvasRef.current) {
+            const c = canvasRef.current;
+            const rect = c.getBoundingClientRect();
+            const targetW = Math.max(240, Math.round(rect.width));
+            const targetH = Math.max(180, Math.round(rect.height));
+            if (c.width !== targetW || c.height !== targetH) {
+              c.width = targetW;
+              c.height = targetH;
+            }
+            const ctx = c.getContext("2d");
+            if (ctx) {
+              drawCover(ctx, img, img.naturalWidth, img.naturalHeight, c.width, c.height, mirroredRef.current);
+              setHasFrame(true);
+            }
+          }
+          URL.revokeObjectURL(objectUrl);
+          resolve();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve();
+        };
+        img.src = objectUrl;
+      });
     };
 
-    const scheduleDecode = (jpegBytes: Uint8Array) => {
-      pendingJpeg = jpegBytes;
-      if (decoding) return;
-      decoding = true;
+    const enqueueFrame = (blob: Blob) => {
+      pendingBlob = blob;
+      if (drawing) return;
+      drawing = true;
       const drain = async () => {
-        while (pendingJpeg && !cancelled) {
-          const next = pendingJpeg;
-          pendingJpeg = null;
-          await renderJpeg(next);
+        while (pendingBlob && !cancelled) {
+          const next = pendingBlob;
+          pendingBlob = null;
+          await drawBlobToCanvas(next);
         }
-        decoding = false;
+        drawing = false;
       };
       void drain();
     };
 
-    const connect = async () => {
-      if (cancelled) return;
-      currentController = new AbortController();
-      const separator = streamUrl.includes("?") ? "&" : "?";
-      const urlWithNonce = `${streamUrl}${separator}r=${Date.now()}`;
-
-      try {
-        const res = await fetch(urlWithNonce, {
-          method: "GET",
-          cache: "no-store",
-          signal: currentController.signal,
-        });
-
-        if (!res.ok || !res.body) {
-          throw new Error(`HTTP ${res.status}`);
+    const startSnapshotFallback = () => {
+      if (cancelled || fallbackActive) return;
+      fallbackActive = true;
+      if (ws) {
+        try {
+          ws.close();
+        } catch {
+          // ignore
         }
-
-        const reader = res.body.getReader();
-        let buffer: Uint8Array = new Uint8Array(0);
-
-        while (!cancelled) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (!value || value.length === 0) continue;
-
-          buffer = concatBytes(buffer, value);
-          if (buffer.length > MAX_BUFFER_BYTES) {
-            // Keep only the tail to avoid unbounded memory growth on hiccups
-            buffer = buffer.slice(buffer.length - MAX_BUFFER_BYTES);
-          }
-
-          // Extract ALL complete JPEG frames in buffer, but only render the newest one (zero lag buildup!)
-          let latestFrame: Uint8Array | null = null;
-          let searchFrom = 0;
-
-          while (true) {
-            const soi = findMarker(buffer, JPEG_SOI_0, JPEG_SOI_1, searchFrom);
-            if (soi === -1) {
-              // Discard bytes before any SOI marker
-              buffer = buffer.slice(Math.max(0, buffer.length - 1));
-              break;
-            }
-            const eoi = findMarker(buffer, JPEG_EOI_0, JPEG_EOI_1, soi + 2);
-            if (eoi === -1) {
-              // Incomplete frame — keep from SOI onward
-              buffer = buffer.slice(soi);
-              break;
-            }
-            latestFrame = buffer.slice(soi, eoi + 2);
-            searchFrom = eoi + 2;
-          }
-
-          if (latestFrame) {
-            scheduleDecode(latestFrame);
-          }
-        }
-      } catch {
-        // Reconnect silently below
+        ws = null;
       }
 
-      if (!cancelled) {
-        reconnectTimer = setTimeout(() => {
-          void connect();
-        }, 900);
+      const poll = async () => {
+        while (!cancelled && fallbackActive) {
+          if (pausedRef.current) {
+            await new Promise((r) => setTimeout(r, 150));
+            continue;
+          }
+          try {
+            const res = await fetch(`${snapshotUrl}?t=${Date.now()}`, {
+              cache: "no-store",
+            });
+            if (res.ok) {
+              const blob = await res.blob();
+              if (!cancelled && blob.size > 100) {
+                enqueueFrame(blob);
+              }
+            }
+          } catch {
+            await new Promise((r) => setTimeout(r, 400));
+          }
+          await new Promise((r) => setTimeout(r, 60));
+        }
+      };
+
+      void poll();
+    };
+
+    const connectWs = () => {
+      if (cancelled || fallbackActive) return;
+      if (!wsUrl || typeof WebSocket === "undefined") {
+        startSnapshotFallback();
+        return;
+      }
+
+      let gotFirstFrame = false;
+      wsWatchdog = setTimeout(() => {
+        if (!gotFirstFrame && !cancelled) {
+          startSnapshotFallback();
+        }
+      }, 3500);
+
+      try {
+        const socket = new WebSocket(wsUrl);
+        socket.binaryType = "blob";
+        ws = socket;
+
+        socket.onopen = () => {
+          if (cancelled || socket.readyState !== WebSocket.OPEN) return;
+          // 3-frame in-flight pipeline: smooth ~6-8 FPS over tunnel with minimal latency
+          socket.send("next");
+          socket.send("next");
+          socket.send("next");
+        };
+
+        socket.onmessage = (event) => {
+          if (cancelled) return;
+          if (event.data instanceof Blob && event.data.size > 100) {
+            gotFirstFrame = true;
+            if (wsWatchdog) {
+              clearTimeout(wsWatchdog);
+              wsWatchdog = null;
+            }
+            enqueueFrame(event.data);
+          }
+          if (socket.readyState === WebSocket.OPEN) {
+            if (pausedRef.current) {
+              setTimeout(() => {
+                if (!cancelled && socket.readyState === WebSocket.OPEN) {
+                  socket.send("next");
+                }
+              }, 200);
+            } else {
+              socket.send("next");
+            }
+          }
+        };
+
+        socket.onerror = () => {
+          if (!gotFirstFrame) {
+            startSnapshotFallback();
+          }
+        };
+
+        socket.onclose = () => {
+          if (cancelled || fallbackActive) return;
+          if (!gotFirstFrame) {
+            startSnapshotFallback();
+          } else {
+            retryTimer = setTimeout(connectWs, 1000);
+          }
+        };
+      } catch {
+        startSnapshotFallback();
       }
     };
 
-    void connect();
+    connectWs();
 
     return () => {
       cancelled = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsWatchdog) clearTimeout(wsWatchdog);
+      if (retryTimer) clearTimeout(retryTimer);
       try {
-        currentController?.abort();
+        ws?.close();
       } catch {
         // ignore
       }

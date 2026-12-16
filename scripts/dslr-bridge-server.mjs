@@ -18,6 +18,7 @@
  */
 
 import http from "node:http";
+import crypto from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
@@ -1097,6 +1098,168 @@ const server = http.createServer(async (req, res) => {
       success: false,
       message: err instanceof Error ? err.message : "Terjadi kesalahan di Booth Bridge.",
     });
+  }
+});
+
+// ── WEBSOCKET BINARY LIVE VIEW (RFC 6455, Zero Dependencies, iPad Safari Native) ─
+
+const WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+
+function encodeWsFrame(opcode, payloadBuf) {
+  const len = payloadBuf.length;
+  let header;
+  if (len < 126) {
+    header = Buffer.alloc(2);
+    header[0] = 0x80 | opcode;
+    header[1] = len;
+  } else if (len < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x80 | opcode;
+    header[1] = 126;
+    header.writeUInt16BE(len, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x80 | opcode;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(len), 2);
+  }
+  return Buffer.concat([header, payloadBuf]);
+}
+
+function parseWsClientFrames(buf, onMessage) {
+  let offset = 0;
+  while (offset + 2 <= buf.length) {
+    const b0 = buf[offset];
+    const b1 = buf[offset + 1];
+    const opcode = b0 & 0x0f;
+    const masked = (b1 & 0x80) !== 0;
+    let payloadLen = b1 & 0x7f;
+    let cursor = offset + 2;
+
+    if (payloadLen === 126) {
+      if (cursor + 2 > buf.length) break;
+      payloadLen = buf.readUInt16BE(cursor);
+      cursor += 2;
+    } else if (payloadLen === 127) {
+      if (cursor + 8 > buf.length) break;
+      payloadLen = Number(buf.readBigUInt64BE(cursor));
+      cursor += 8;
+    }
+
+    const maskLen = masked ? 4 : 0;
+    if (cursor + maskLen + payloadLen > buf.length) break;
+
+    const mask = masked ? buf.subarray(cursor, cursor + 4) : null;
+    cursor += maskLen;
+    const payload = Buffer.from(buf.subarray(cursor, cursor + payloadLen));
+    if (mask) {
+      for (let i = 0; i < payload.length; i++) {
+        payload[i] ^= mask[i % 4];
+      }
+    }
+    offset = cursor + payloadLen;
+    onMessage(opcode, payload);
+  }
+  return buf.subarray(offset);
+}
+
+server.on("upgrade", (req, socket) => {
+  try {
+    const parsed = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    if (parsed.pathname !== "/liveview.ws") {
+      socket.destroy();
+      return;
+    }
+
+    const key = req.headers["sec-websocket-key"];
+    if (!key) {
+      socket.destroy();
+      return;
+    }
+
+    const accept = crypto
+      .createHash("sha1")
+      .update(key + WS_MAGIC)
+      .digest("base64");
+
+    socket.write(
+      [
+        "HTTP/1.1 101 Switching Protocols",
+        "Upgrade: websocket",
+        "Connection: Upgrade",
+        `Sec-WebSocket-Accept: ${accept}`,
+        "",
+        "",
+      ].join("\r\n")
+    );
+
+    let closed = false;
+    let credits = 0;
+    let sending = false;
+    let rxBuf = Buffer.alloc(0);
+
+    const pumpWs = async () => {
+      if (sending || closed) return;
+      sending = true;
+      try {
+        while (!closed && credits > 0) {
+          if (captureInFlight) {
+            await new Promise((r) => setTimeout(r, 150));
+            continue;
+          }
+          credits--;
+          try {
+            const jpegBuf = await grabCurrentLiveViewJpeg();
+            if (closed || socket.destroyed) break;
+            if (jpegBuf && jpegBuf.length > 0) {
+              lastGoodLiveViewJpeg = jpegBuf;
+              socket.write(encodeWsFrame(0x02, jpegBuf));
+            }
+          } catch {
+            await new Promise((r) => setTimeout(r, 200));
+          }
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      } finally {
+        sending = false;
+      }
+    };
+
+    socket.on("data", (chunk) => {
+      rxBuf = Buffer.concat([rxBuf, chunk]);
+      rxBuf = parseWsClientFrames(rxBuf, (opcode, payload) => {
+        if (opcode === 0x08) {
+          closed = true;
+          try {
+            socket.write(encodeWsFrame(0x08, Buffer.alloc(0)));
+          } catch {
+            // ignore
+          }
+          socket.end();
+        } else if (opcode === 0x09) {
+          // Ping -> Pong
+          try {
+            socket.write(encodeWsFrame(0x0a, payload));
+          } catch {
+            // ignore
+          }
+        } else if (opcode === 0x01) {
+          const text = payload.toString("utf8").trim();
+          if (text === "next") {
+            credits = Math.min(credits + 1, 4);
+            void pumpWs();
+          }
+        }
+      });
+    });
+
+    const onClose = () => {
+      closed = true;
+    };
+    socket.on("close", onClose);
+    socket.on("error", onClose);
+  } catch {
+    socket.destroy();
   }
 });
 
