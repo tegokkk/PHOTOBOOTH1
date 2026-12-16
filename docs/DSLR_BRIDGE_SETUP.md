@@ -11,9 +11,12 @@ Website Pointer Booth mendukung **semua kombinasi setup** secara otomatis lewat 
 
 ## Alur Harian Operator (Super Simpel)
 
-1. Sambungkan **DSLR** (buka **digiCamControl** → aktifkan Webserver & Live View) dan **Printer Foto 4R** (jadikan *Default Printer* di Windows) ke laptop via USB.
+1. Sambungkan **Kamera Canon (EOS R100 / R50 / R-Series / DSLR)** ke laptop via kabel USB:
+   - Buka **Canon EOS Utility 3** → klik **Remote Shooting** → klik **Live View shoot.** *(biarkan jendela Remote Live View terbuka, jangan di-minimize)*.
+   - *(Untuk kamera Nikon/Sony/Canon lama yang memakai digiCamControl, buka digiCamControl → aktifkan Webserver & Live View).*
+   - Sambungkan **Printer Foto 4R** ke USB dan jadikan *Default Printer* di Windows.
 2. Di **Windows File Explorer**, masuk ke folder project lalu klik 2x **`start-dslr-bridge.bat`**.
-3. Pilih mode kamera & printer → tunggu 3–5 detik sampai muncul:
+3. Pilih **`1` (Canon EOS Utility 3)** untuk kamera & **`1`** untuk printer → tunggu 3–5 detik sampai muncul:
    `SIAP DIPAKAI! iPad OTOMATIS TERHUBUNG KE LAPTOP BOOTH`
 4. Di **iPad**, cukup buka `https://photobooth1-swart.vercel.app` seperti biasa!
    - Layar kamera otomatis menampilkan *Live View* & jepret DSLR.

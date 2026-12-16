@@ -530,8 +530,8 @@ Setup profesional untuk menggunakan **iPad sebagai layar sentuh pelanggan**, **D
 
 - **Tanpa Laptop (Default):** Langsung buka web di iPad → kamera memakai kamera bawaan iPad dan cetak memakai dialog browser/AirPrint seperti biasa.
 - **Dengan Laptop Unified Bridge (Auto-Connect DSLR + Auto-Print 4R):**
-  1. Sambungkan DSLR (buka **digiCamControl** + aktifkan *Webserver* & *Live View*) dan Printer 4R USB (*Default Printer* Windows) ke laptop.
-  2. Klik 2x **`start-dslr-bridge.bat`** dari Windows File Explorer pada laptop lalu pilih mode kamera (`1` DSLR Asli / `2` Simulasi / `3` Tanpa DSLR khusus Printer) dan mode printer (`1` Printer Default Windows / `2` Simulasi Print ke folder `prints/`).
+  1. Sambungkan kamera Canon (buka **Canon EOS Utility 3** → *Remote Shooting* → *Live View shoot.*) atau kamera lain (buka **digiCamControl** + aktifkan *Webserver* & *Live View*), serta Printer 4R USB (*Default Printer* Windows) ke laptop.
+  2. Klik 2x **`start-dslr-bridge.bat`** dari Windows File Explorer pada laptop lalu pilih mode kamera (`1` Canon EOS Utility 3 / `2` digiCamControl / `3` Simulasi / `4` Tanpa DSLR khusus Printer) dan mode printer (`1` Printer Default Windows / `2` Simulasi Print ke folder `prints/`).
   3. Launcher otomatis membuka HTTPS Tunnel (Cloudflare) dan mendaftarkannya ke `/api/bridge/register`.
   4. Buka web di **iPad** seperti biasa → kamera otomatis memakai DSLR dan tombol **Cetak 4R** langsung mencetak otomatis ke printer USB di laptop tanpa popup (0x copas link, lengkap dengan arsip lokal di `prints/` dan proteksi duplikat `jobId`).
 - **Pengaturan Operator (Opsional):** Di layar awal, klik **Mulai Sesi Foto** → masukkan PIN operator → klik **Pengaturan Kamera & DSLR Bridge** untuk memaksa mode kamera, tes koneksi, atau mengatur opsi *mirror*.

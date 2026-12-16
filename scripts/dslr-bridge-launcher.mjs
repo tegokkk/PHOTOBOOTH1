@@ -141,12 +141,20 @@ async function main() {
   let driver = (process.env.DSLR_DRIVER || "").toLowerCase();
   if (!driver) {
     console.log("1. Pilih mode KAMERA:");
-    console.log("   [1] DSLR Asli (Windows - digiCamControl)");
-    console.log("   [2] Mode Simulasi DSLR (Tes tanpa kamera DSLR)");
-    console.log("   [3] Tanpa DSLR (Kamera pakai iPad, Laptop khusus Printer)");
+    console.log("   [1] Canon EOS Utility 3 (Canon EOS R100 / R50 / R-Series & DSLR Canon)");
+    console.log("   [2] digiCamControl (Nikon / Sony / DSLR Canon lama)");
+    console.log("   [3] Mode Simulasi DSLR (Tes tanpa kamera)");
+    console.log("   [4] Tanpa DSLR (Kamera pakai iPad, Laptop khusus Printer)");
     console.log("");
-    const choice = await ask("   Ketik 1, 2, atau 3 lalu Enter [default 2]: ");
-    driver = choice === "1" ? "digicamcontrol" : choice === "3" ? "none" : "mock";
+    const choice = await ask("   Ketik 1, 2, 3, atau 4 lalu Enter [default 1]: ");
+    driver =
+      choice === "2"
+        ? "digicamcontrol"
+        : choice === "3"
+        ? "mock"
+        : choice === "4"
+        ? "none"
+        : "eosutility";
   }
 
   let printDriver = (process.env.PRINT_DRIVER || "").toLowerCase();

@@ -21,10 +21,12 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
+const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,9 +41,13 @@ const PRINT_DRIVER = (
 const PRINTER_NAME = (process.env.PRINTER_NAME || "").trim();
 const PRINT_ARCHIVE_DIR =
   process.env.PRINT_ARCHIVE_DIR || path.join(ROOT_DIR, "prints");
+const EOS_OUTPUT_DIR =
+  process.env.EOS_OUTPUT_DIR || path.join(os.homedir(), "Pictures");
 const DIGICAM_URL = (process.env.DIGICAM_URL || "http://127.0.0.1:5513").replace(/\/+$/, "");
-const DIGICAM_OUTPUT_DIR = process.env.DIGICAM_OUTPUT_DIR || "";
-const BRIDGE_VERSION = "2.0.0";
+const DIGICAM_OUTPUT_DIR =
+  process.env.DIGICAM_OUTPUT_DIR ||
+  path.join(os.homedir(), "Pictures", "digiCamControl", "Session1");
+const BRIDGE_VERSION = "2.1.0";
 
 const MAX_PRINT_BODY_BYTES = 25 * 1024 * 1024;
 const completedPrintJobs = new Set();
@@ -139,6 +145,250 @@ function buildMockSvg(label, subtitle, accent = "#CCFF00") {
   <text x="800" y="600" text-anchor="middle" fill="${accent}" font-family="monospace" font-weight="700" font-size="38">${subtitle}</text>
   <text x="800" y="1090" text-anchor="middle" fill="rgba(255,255,255,0.75)" font-family="monospace" font-size="32">DSLR BRIDGE MOCK · ${now}</text>
 </svg>`;
+}
+
+// ── CANON EOS UTILITY 3 DRIVER (Windows — Native EOS R100 / R-Series / EOS) ─
+
+let eosHelperProc = null;
+let eosHelperReady = false;
+let eosHelperQueue = Promise.resolve();
+let eosPendingResolve = null;
+let eosLineBuffer = "";
+const EOS_LV_TMP_FILE = path.join(os.tmpdir(), "pointer-eos-liveview.jpg");
+
+function startEosHelper() {
+  if (eosHelperProc && !eosHelperProc.killed) return eosHelperProc;
+
+  eosHelperReady = false;
+  eosLineBuffer = "";
+  const helperScript = path.join(__dirname, "eos-utility-helper.ps1");
+  const proc = spawn(
+    "powershell.exe",
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", helperScript],
+    {
+      cwd: ROOT_DIR,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    }
+  );
+
+  proc.stdout.on("data", (chunk) => {
+    eosLineBuffer += chunk.toString("utf8");
+    let nl;
+    while ((nl = eosLineBuffer.indexOf("\n")) !== -1) {
+      const line = eosLineBuffer.slice(0, nl).trim();
+      eosLineBuffer = eosLineBuffer.slice(nl + 1);
+      if (!line) continue;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (parsed.ready) {
+        eosHelperReady = true;
+        continue;
+      }
+      if (eosPendingResolve) {
+        const resolve = eosPendingResolve;
+        eosPendingResolve = null;
+        resolve(parsed);
+      }
+    }
+  });
+
+  proc.stderr.on("data", (chunk) => {
+    const msg = chunk.toString("utf8").trim();
+    if (msg) console.error("[EOS Helper]", msg);
+  });
+
+  proc.on("exit", () => {
+    eosHelperProc = null;
+    eosHelperReady = false;
+    if (eosPendingResolve) {
+      const resolve = eosPendingResolve;
+      eosPendingResolve = null;
+      resolve({ ok: false, error: "EOS helper berhenti." });
+    }
+  });
+
+  eosHelperProc = proc;
+  return proc;
+}
+
+function sendEosCommand(payload, timeoutMs = 6000) {
+  const run = async () => {
+    const proc = startEosHelper();
+    const waitStart = Date.now();
+    while (!eosHelperReady && Date.now() - waitStart < 8000) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!eosHelperReady || !proc.stdin.writable) {
+      return { ok: false, error: "EOS Utility helper belum siap." };
+    }
+
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (eosPendingResolve === done) {
+          eosPendingResolve = null;
+          resolve({ ok: false, error: "Timeout berkomunikasi dengan EOS Utility 3." });
+        }
+      }, timeoutMs);
+
+      const done = (result) => {
+        clearTimeout(timer);
+        resolve(result);
+      };
+
+      eosPendingResolve = done;
+      proc.stdin.write(JSON.stringify(payload) + "\n");
+    });
+  };
+
+  eosHelperQueue = eosHelperQueue.then(run, run);
+  return eosHelperQueue;
+}
+
+function listJpegFilesRecursive(rootDir, maxDepth = 2) {
+  const map = new Map();
+  if (!rootDir || !fs.existsSync(rootDir)) return map;
+
+  const walk = (dir, depth) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < maxDepth) walk(full, depth + 1);
+      } else if (entry.isFile() && /\.(jpe?g)$/i.test(entry.name)) {
+        try {
+          const stat = fs.statSync(full);
+          map.set(full, { mtimeMs: stat.mtimeMs, size: stat.size });
+        } catch {
+          // ignore transient files
+        }
+      }
+    }
+  };
+
+  walk(rootDir, 0);
+  return map;
+}
+
+async function waitForNewFileRecursive(rootDir, beforeMap, timeoutMs = 15000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const afterMap = listJpegFilesRecursive(rootDir, 2);
+    let newest = null;
+    for (const [filePath, meta] of afterMap.entries()) {
+      const prev = beforeMap.get(filePath);
+      if (!prev || meta.mtimeMs > prev.mtimeMs || meta.size !== prev.size) {
+        if (!newest || meta.mtimeMs > newest.mtimeMs) {
+          newest = { filePath, mtimeMs: meta.mtimeMs, size: meta.size };
+        }
+      }
+    }
+    if (newest && newest.size > 10_000) {
+      let lastSize = newest.size;
+      for (let i = 0; i < 8; i++) {
+        await new Promise((r) => setTimeout(r, 220));
+        try {
+          const st = fs.statSync(newest.filePath);
+          if (st.size === lastSize && st.size > 10_000) {
+            return newest.filePath;
+          }
+          lastSize = st.size;
+        } catch {
+          // keep waiting
+        }
+      }
+      return newest.filePath;
+    }
+    await new Promise((r) => setTimeout(r, 220));
+  }
+  return null;
+}
+
+async function optimizeCaptureBuffer(filePath) {
+  const rawBuf = fs.readFileSync(filePath);
+  try {
+    const sharp = require(path.join(ROOT_DIR, "backend", "node_modules", "sharp"));
+    return await sharp(rawBuf)
+      .rotate()
+      .resize({ width: 2400, height: 2400, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 92 })
+      .toBuffer();
+  } catch {
+    return rawBuf;
+  }
+}
+
+async function checkEosUtilityHealth() {
+  const status = await sendEosCommand({ cmd: "status" }, 5000);
+  if (!status?.ok || !status.running) {
+    return {
+      ok: true,
+      connected: false,
+      cameraName: null,
+      liveViewSupported: false,
+      liveViewMode: "snapshot",
+      liveViewPath: "/liveview.jpg",
+      capturePath: "/capture",
+      bridgeVersion: BRIDGE_VERSION,
+      message:
+        "Canon EOS Utility 3 belum terbuka. Buka EOS Utility 3 -> Remote Shooting -> Live View shoot.",
+      ...getPrintCapabilities(),
+    };
+  }
+
+  const ready = Boolean(status.liveViewOpen || status.remoteShootingOpen);
+  return {
+    ok: true,
+    connected: ready,
+    cameraName: status.cameraName || "Canon EOS (EOS Utility 3)",
+    liveViewSupported: Boolean(status.liveViewOpen),
+    liveViewMode: "snapshot",
+    liveViewPath: "/liveview.jpg",
+    capturePath: "/capture",
+    bridgeVersion: BRIDGE_VERSION,
+    message: ready
+      ? undefined
+      : "EOS Utility 3 terbuka, klik 'Remote Shooting' lalu 'Live View shoot.' agar siap memotret.",
+    ...getPrintCapabilities(),
+  };
+}
+
+async function liveViewEosUtility() {
+  const res = await sendEosCommand(
+    { cmd: "liveview", out: EOS_LV_TMP_FILE, quality: 78 },
+    4000
+  );
+  if (!res?.ok || !fs.existsSync(EOS_LV_TMP_FILE)) {
+    throw new Error(res?.error || "Live View EOS Utility 3 tidak tersedia.");
+  }
+  return fs.readFileSync(EOS_LV_TMP_FILE);
+}
+
+async function captureEosUtility() {
+  const beforeFiles = listJpegFilesRecursive(EOS_OUTPUT_DIR, 2);
+  const trigger = await sendEosCommand({ cmd: "shoot" }, 5000);
+  if (!trigger?.ok) {
+    throw new Error(trigger?.error || "Gagal memicu shutter Canon EOS Utility 3.");
+  }
+
+  const newFile = await waitForNewFileRecursive(EOS_OUTPUT_DIR, beforeFiles, 15000);
+  if (!newFile) {
+    throw new Error(
+      `Shutter terpicu, tetapi foto baru tidak muncul di ${EOS_OUTPUT_DIR}. Pastikan 'Save to computer' aktif di EOS Utility 3.`
+    );
+  }
+
+  const buffer = await optimizeCaptureBuffer(newFile);
+  return { mimeType: "image/jpeg", buffer, savedPath: newFile };
 }
 
 // ── DIGICAMCONTROL CAMERA DRIVER (Windows) ──────────────────────────────────
@@ -551,6 +801,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      if (DRIVER === "eosutility") {
+        const health = await checkEosUtilityHealth();
+        sendJson(res, 200, health);
+        return;
+      }
+
       if (DRIVER === "digicamcontrol") {
         const health = await checkDigiCamHealth();
         sendJson(res, 200, health);
@@ -583,6 +839,14 @@ const server = http.createServer(async (req, res) => {
         setCorsHeaders(res);
         res.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8" });
         res.end(svg);
+        return;
+      }
+
+      if (DRIVER === "eosutility") {
+        const buf = await liveViewEosUtility();
+        setCorsHeaders(res);
+        res.writeHead(200, { "Content-Type": "image/jpeg" });
+        res.end(buf);
         return;
       }
 
@@ -641,6 +905,15 @@ const server = http.createServer(async (req, res) => {
             width: 1600,
             height: 1200,
           });
+          return;
+        }
+
+        if (DRIVER === "eosutility") {
+          const { mimeType, buffer, savedPath } = await captureEosUtility();
+          console.log(`[EOS Capture] Sent ${Math.round(buffer.length / 1024)} KB from ${savedPath}`);
+          setCorsHeaders(res);
+          res.writeHead(200, { "Content-Type": mimeType });
+          res.end(buffer);
           return;
         }
 
@@ -713,4 +986,17 @@ server.listen(PORT, HOST, () => {
   }
   console.log("=======================================================");
   console.log("");
+  if (DRIVER === "eosutility") {
+    startEosHelper();
+  }
+});
+
+process.on("exit", () => {
+  if (eosHelperProc && !eosHelperProc.killed) {
+    try {
+      eosHelperProc.kill();
+    } catch {
+      // ignore
+    }
+  }
 });
