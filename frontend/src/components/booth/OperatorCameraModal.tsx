@@ -152,7 +152,7 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
     setDraftMode("auto");
     setDraftUrl("");
     setDraftMirrorPreview(true);
-    setDraftMirrorCapture(false);
+    setDraftMirrorCapture(true);
     setTestResult(null);
     showToast("Pengaturan kamera dikembalikan ke default.", "info");
   };
@@ -350,7 +350,7 @@ function OperatorCameraModalContent({ onClose }: { onClose: () => void }) {
               <div>
                 <div className="text-xs font-black text-black">Mirror Hasil Foto</div>
                 <div className="text-[10px] font-semibold text-black/55">
-                  Matikan agar tulisan tidak terbalik
+                  Samakan arah hasil foto dengan layar cermin
                 </div>
               </div>
               <input

@@ -286,14 +286,14 @@ export const useAppStore = create<AppState>()(
       setDslrBridgeUrl: (url) => set({ dslrBridgeUrl: url }),
       dslrMirrorPreview: true,
       setDslrMirrorPreview: (mirror) => set({ dslrMirrorPreview: mirror }),
-      dslrMirrorCapture: false,
+      dslrMirrorCapture: true,
       setDslrMirrorCapture: (mirror) => set({ dslrMirrorCapture: mirror }),
       resetCameraSettings: () =>
         set({
           cameraMode: 'auto',
           dslrBridgeUrl: '',
           dslrMirrorPreview: true,
-          dslrMirrorCapture: false,
+          dslrMirrorCapture: true,
         }),
     }),
     {
